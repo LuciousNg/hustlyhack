@@ -76,7 +76,7 @@ The design system is documented during frontend setup. UI work must preserve ser
 
 ### Actual repository layout
 
-The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`, generated `.next/`, `next-env.d.ts` and TypeScript build caches are omitted below. Existing `.gitkeep` files are preserved, including in directories now containing source files.
+The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`, generated `.next/`, `next-env.d.ts` and TypeScript build caches are omitted below. `.gitkeep` files retain directories without trackable content. `src/app/arena/.gitkeep` is also retained because BE-01.1 excludes changes to Frontend-owned directories.
 
 ```text
 .
@@ -115,18 +115,15 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   └── ai/
 │   │       └── .gitkeep
 │   ├── contracts/
-│   │   ├── .gitkeep
 │   │   ├── arena-api.ts
 │   │   └── arena-validation.ts
 │   ├── data/
 │   │   └── .gitkeep
 │   └── types/
-│       ├── .gitkeep
 │       └── arena.ts
 ├── public/
 │   └── .gitkeep
 ├── tests/
-│   ├── .gitkeep
 │   ├── arena-contracts.test.tsx
 │   └── scaffold.test.tsx
 └── docs/
