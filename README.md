@@ -8,6 +8,8 @@ HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turn
 
 **Status:** P1 application scaffold. The home (`/`) and Arena entry (`/arena`) pages provide working navigation and an honest empty state. Challenge catalog, sprint, War Room, AI integration and verdict features remain planned. No deployment or live AI is implemented.
 
+BE-01 adds shared domain types, runtime validators, deterministic scoring and proposed API contracts. Frontend can use the tested synthetic JSON examples in [API contract](./docs/api-contract.md) and [API examples](./docs/api-examples.json). The four API endpoints are documented only; no Route Handlers are implemented.
+
 ## Problem
 
 Students often lack a realistic rehearsal before entering a contest: they may not know how judges interpret the rubric, what assumptions they will be challenged on, or which parts of their work need improvement. At the same time, contest organizers may have reusable briefs, rubrics and learning materials from prior seasons, subject to permission.
@@ -113,17 +115,23 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   └── ai/
 │   │       └── .gitkeep
 │   ├── contracts/
-│   │   └── .gitkeep
+│   │   ├── .gitkeep
+│   │   ├── arena-api.ts
+│   │   └── arena-validation.ts
 │   ├── data/
 │   │   └── .gitkeep
 │   └── types/
-│       └── .gitkeep
+│       ├── .gitkeep
+│       └── arena.ts
 ├── public/
 │   └── .gitkeep
 ├── tests/
 │   ├── .gitkeep
+│   ├── arena-contracts.test.tsx
 │   └── scaffold.test.tsx
 └── docs/
+    ├── api-contract.md
+    ├── api-examples.json
     ├── HACK@HUSTLY-Booklet.pdf
     └── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
 ```
@@ -209,7 +217,7 @@ npm run start
 
 `typecheck` runs `next typegen` before `tsc --noEmit`, so route types are available on a fresh checkout. Run build/type generation sequentially; they share generated files in `.next/`. `start` requires a successful build and uses port 3000 by default; stop the dev server first or pass `-- --port 3001`.
 
-`npm test` uses Node's real test runner with `tsx` to render the synchronous shell components through React DOM Server. Three smoke tests check route links, accessible navigation and truthful empty/scaffold states. These are component smoke checks, not an end-to-end browser suite or proof of AI inference. Future provider tests must use mocks by default; live smoke tests require synthetic inputs and controlled cost.
+`npm test` uses Node's real test runner with `tsx`. Three smoke tests render the synchronous shell through React DOM Server. The BE-01 contract tests additionally check domain validation, API mocks, rubric scoring, evidence and session transitions without new dependencies. These are not an end-to-end browser suite or proof of AI inference. Future provider tests must use mocks by default; live smoke tests require synthetic inputs and controlled cost.
 
 Manual check: open `/`, follow **Open Arena**, verify the empty state, follow **Return home**, and repeat through header links. Tab from the top to verify **Skip to content** and visible link focus. Check a narrow viewport for wrapping and overflow. Public deployment and provider spend controls remain later work.
 
