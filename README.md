@@ -6,7 +6,7 @@
 
 HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
 
-**Status:** P1 application scaffold. The home (`/`) and Arena entry (`/arena`) pages provide working navigation and an honest empty state. Challenge catalog, sprint, War Room, AI integration and verdict features remain planned. No deployment or live AI is implemented.
+**Status:** The home (`/`) and Arena entry (`/arena`) provide navigation and an empty state. The server provides the challenge catalog and has a configurable AI adapter. The Arena workflow and live provider smoke test are pending.
 
 BE-01 defines the shared domain types, runtime validators and API contracts. BE-02 serves an original simulated challenge from a validated local catalog through `GET /api/challenges` and `GET /api/challenges/[id]`. The Arena UI and AI endpoints remain at their previous stages. The [API contract](./docs/api-contract.md) describes the live GET endpoints and links to the tested [mock examples](./docs/api-examples.json).
 
@@ -42,7 +42,7 @@ The MVP prioritizes one high-quality challenge, three distinct judge personas, a
 
 ## Proposed architecture
 
-The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server. The challenge GET handlers are implemented, and the AI adapter is planned.
+The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server. BE-03 adds the server-side AI adapter behind the future Arena POST handlers. See the [adapter configuration and test guide](./docs/ai-provider.md).
 
 - Next.js App Router + TypeScript + React 19+ (compatible with the selected Next.js release) + Tailwind CSS.
 - Astryx is the preferred component-library candidate, conditional on a small integration gate; accessible React + Tailwind is the fallback without changing the backend.
@@ -116,7 +116,9 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   └── .gitkeep
 │   ├── lib/
 │   │   ├── ai/
-│   │   │   └── .gitkeep
+│   │   │   ├── index.ts
+│   │   │   ├── provider.ts
+│   │   │   └── provider-error.ts
 │   │   └── challenge-repository.ts
 │   ├── contracts/
 │   │   ├── arena-api.ts
@@ -128,10 +130,12 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 ├── public/
 │   └── .gitkeep
 ├── tests/
+│   ├── ai-provider.test.tsx
 │   ├── arena-contracts.test.tsx
 │   ├── challenges.test.tsx
 │   └── scaffold.test.tsx
 └── docs/
+    ├── ai-provider.md
     ├── api-contract.md
     ├── api-examples.json
     ├── HACK@HUSTLY-Booklet.pdf
@@ -195,15 +199,15 @@ npm run dev
 
 On Windows PowerShell, replace the copy command with `Copy-Item .env.example .env.local`. Copy only if `.env.local` does not already exist; preserve existing values. Open [Home](http://localhost:3000) and [Arena](http://localhost:3000/arena), or use the URL printed by the server if the port differs. Both routes have working navigation.
 
-`.env.local` is ignored by Git; `.env.example` contains empty placeholders and `AI_MODE=mock`. No environment variables are consumed by the P1 shell, and no credentials are required to run it. These names reserve the future server-side configuration:
+`.env.local` is ignored by Git. The example selects `AI_MODE=mock`, which needs no credentials. These settings are read only when server code creates an AI provider. The app shell and challenge GET handlers run without AI configuration.
 
 | Variable | Purpose |
 | --- | --- |
 | AI_API_KEY | Server-only provider credential; never use a NEXT_PUBLIC_ prefix |
-| AI_BASE_URL | Optional provider endpoint if the selected API supports configuration |
+| AI_BASE_URL | Required in live mode. Trusted HTTPS API base including any version prefix. The adapter appends `/chat/completions` |
 | AI_MODEL_FAST | Provider's valid economical/fast model ID |
 | AI_MODEL_REASONING | Provider's valid evaluation/deep reasoning model ID; can match fast model |
-| AI_MODE | Reserved live/mock selection; defaults to mock in the example. Neither AI mode is implemented in P1 |
+| AI_MODE | Explicit `live` or `mock`. The example selects `mock` |
 
 Model IDs and endpoint must be verified with the provider. Do not put actual credentials in this README, .env.example, Git, frontend code or screenshots.
 
