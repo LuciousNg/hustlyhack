@@ -6,7 +6,7 @@
 
 HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
 
-**Status:** Repository bootstrap / planned prototype. This README describes the intended MVP, not a claim that the application has already been implemented or deployed.
+**Status:** Directory-only bootstrap / planned prototype. The directory structure and documentation exist; Next.js has not been initialized, and no application, API integration or deployment is implemented. This README describes the intended MVP.
 
 ## Problem
 
@@ -72,26 +72,77 @@ The human owner has added several Codex UI plugin marketplaces. Their actual ena
 
 The design system is documented during frontend setup. UI work must preserve server route handlers, API keys, AI adapter, validation and session/rubric behavior. Do not use a static Next.js export, because the product requires server-side AI requests. See the workflow for compatibility gates and sequencing.
 
-### Intended repository layout
+### Actual repository layout
+
+The current checkout is `hustlyhack/`; the tree below starts at that repository root (Git internals omitted). Empty leaf directories contain empty `.gitkeep` placeholders so Git can track them. `docs/` already contains project source documents and needs no placeholder.
 
 ```text
 .
 ├── AGENTS.md
+├── CLAUDE.md
 ├── README.md
 ├── WORKFLOW.md
 ├── .gitignore
-├── .env.example           # to be created during scaffolding
 ├── src/
 │   ├── app/
+│   │   ├── api/
+│   │   │   └── .gitkeep
+│   │   └── arena/
+│   │       └── .gitkeep
 │   ├── components/
-│   ├── features/arena/
+│   │   └── ui/
+│   │       └── .gitkeep
+│   ├── features/
+│   │   └── arena/
+│   │       └── .gitkeep
+│   ├── hooks/
+│   │   └── .gitkeep
+│   ├── lib/
+│   │   └── ai/
+│   │       └── .gitkeep
+│   ├── contracts/
+│   │   └── .gitkeep
 │   ├── data/
-│   └── lib/ai/
+│   │   └── .gitkeep
+│   └── types/
+│       └── .gitkeep
+├── public/
+│   └── .gitkeep
 ├── tests/
+│   └── .gitkeep
 └── docs/
+    ├── HACK@HUSTLY-Booklet.pdf
+    └── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
 ```
 
+### Directory responsibilities and ownership
+
+These are intended responsibilities for future implementation; the placeholders contain no working code.
+
+| Directory | Responsibility | Ownership |
+| --- | --- | --- |
+| `src/` | Application source root | Coordinate shared root changes |
+| `src/app/` | Next.js App Router routes and future root layouts | Coordinate shared layouts and root routes |
+| `src/app/arena/` | Arena route pages and route-specific UI | Frontend |
+| `src/app/api/` | Server-side API route handlers and request orchestration | Backend |
+| `src/components/` | Reusable React UI components | Frontend |
+| `src/components/ui/` | Shared UI primitives within the chosen design system | Frontend |
+| `src/features/arena/` | Arena workflow UI and client session state | Frontend |
+| `src/hooks/` | Reusable React hooks | Frontend |
+| `src/lib/` | Supporting modules; currently only the AI boundary is reserved | Coordinate additions outside `ai/` |
+| `src/lib/ai/` | Server-only AI adapter, fixed prompts and provider transport | Backend |
+| `src/contracts/` | Provider-independent API request/response schemas and associated types | Shared |
+| `src/data/` | Canonical server-owned synthetic or authorized challenge fixtures | Backend |
+| `src/types/` | Shared types that are not API contracts; avoid duplicating contract types | Shared |
+| `public/` | Public static assets; never secrets or private data | Frontend |
+| `tests/` | Domain, API and flow tests | Shared |
+| `docs/` | Product sources, decisions, evidence notes and demo instructions | Shared |
+
+The two developers should agree on changes in shared directories and root files before parallel edits. Keep API schemas and their associated types in `src/contracts/`, independent of React components, client state, server-only modules and AI provider SDKs. Both sides may consume those contracts; provider-specific output mapping belongs in `src/lib/ai/`. Keep challenge fixtures and provider credentials behind the server boundary. Add modules only when needed rather than duplicating contracts across `src/types/`, feature code and the adapter.
+
 ## Local development
+
+There is currently no `package.json`, lockfile, application configuration or `.env.example`. The repository cannot yet run an application; creating those files is deferred to an explicitly authorized scaffold task.
 
 The commands below are the **target setup after scaffolding**, not yet verified against an implemented repository. The scaffold task must create the package scripts, pin/document the supported Node version and update this section with tested commands.
 
