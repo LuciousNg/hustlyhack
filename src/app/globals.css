@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/* Minimal scaffold defaults. The product design system is deferred to P1B. */
+body {
+  margin: 0;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 4px;
+}
+
+.skip-link {
+  position: absolute;
+  top: 0.75rem;
+  left: 1rem;
+  z-index: 50;
+  transform: translateY(-200%);
+  padding: 0.75rem 1rem;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}

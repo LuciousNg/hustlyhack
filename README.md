@@ -6,7 +6,7 @@
 
 HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
 
-**Status:** Directory-only bootstrap / planned prototype. The directory structure and documentation exist; Next.js has not been initialized, and no application, API integration or deployment is implemented. This README describes the intended MVP.
+**Status:** P1 application scaffold. The home (`/`) and Arena entry (`/arena`) pages provide working navigation and an honest empty state. Challenge catalog, sprint, War Room, AI integration and verdict features remain planned. No deployment or live AI is implemented.
 
 ## Problem
 
@@ -40,11 +40,11 @@ The MVP prioritizes one high-quality challenge, three distinct judge personas, a
 
 ## Proposed architecture
 
-The technical baseline is subject to confirmation in the implementation task.
+The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server; static export is not configured. API handlers and the AI adapter below are planned boundaries, not implemented services.
 
 - Next.js App Router + TypeScript + React 19+ (compatible with the selected Next.js release) + Tailwind CSS.
 - Astryx is the preferred component-library candidate, conditional on a small integration gate; accessible React + Tailwind is the fallback without changing the backend.
-- npm with one committed lockfile.
+- npm with one lockfile (`package-lock.json`, for human review and commit).
 - Server-side route handlers and a provider-independent AI adapter.
 - Runtime validation of API inputs and structured AI outputs.
 - Canonical server-owned synthetic/authorized challenge fixtures.
@@ -74,7 +74,7 @@ The design system is documented during frontend setup. UI work must preserve ser
 
 ### Actual repository layout
 
-The current checkout is `hustlyhack/`; the tree below starts at that repository root (Git internals omitted). Empty leaf directories contain empty `.gitkeep` placeholders so Git can track them. `docs/` already contains project source documents and needs no placeholder.
+The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`, generated `.next/`, `next-env.d.ts` and TypeScript build caches are omitted below. Existing `.gitkeep` files are preserved, including in directories now containing source files.
 
 ```text
 .
@@ -83,13 +83,25 @@ The current checkout is `hustlyhack/`; the tree below starts at that repository 
 ├── README.md
 ├── WORKFLOW.md
 ├── .gitignore
+├── .env.example
+├── eslint.config.mjs
+├── next.config.ts
+├── package.json
+├── package-lock.json
+├── postcss.config.mjs
+├── tsconfig.json
 ├── src/
 │   ├── app/
+│   │   ├── globals.css
+│   │   ├── layout.tsx
+│   │   ├── page.tsx
 │   │   ├── api/
 │   │   │   └── .gitkeep
 │   │   └── arena/
-│   │       └── .gitkeep
+│   │       ├── .gitkeep
+│   │       └── page.tsx
 │   ├── components/
+│   │   ├── site-header.tsx
 │   │   └── ui/
 │   │       └── .gitkeep
 │   ├── features/
@@ -109,7 +121,8 @@ The current checkout is `hustlyhack/`; the tree below starts at that repository 
 ├── public/
 │   └── .gitkeep
 ├── tests/
-│   └── .gitkeep
+│   ├── .gitkeep
+│   └── scaffold.test.tsx
 └── docs/
     ├── HACK@HUSTLY-Booklet.pdf
     └── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
@@ -117,7 +130,7 @@ The current checkout is `hustlyhack/`; the tree below starts at that repository 
 
 ### Directory responsibilities and ownership
 
-These are intended responsibilities for future implementation; the placeholders contain no working code.
+These boundaries apply to the shared scaffold and future implementation. Root layout, global styles, package/lockfiles and tooling configuration require coordination between both developers. Reserved directories still contain placeholders only.
 
 | Directory | Responsibility | Ownership |
 | --- | --- | --- |
@@ -142,11 +155,27 @@ The two developers should agree on changes in shared directories and root files 
 
 ## Local development
 
-There is currently no `package.json`, lockfile, application configuration or `.env.example`. The repository cannot yet run an application; creating those files is deferred to an explicitly authorized scaffold task.
+### Versions and prerequisites
 
-The commands below are the **target setup after scaffolding**, not yet verified against an implemented repository. The scaffold task must create the package scripts, pin/document the supported Node version and update this section with tested commands.
+Use **Node.js 24.x** and **npm 11.x**, as constrained by `package.json`. The scaffold environment has Node 24.21.0 and npm 11.19.0. Python and optional UI skills are not application runtime requirements.
 
-Prerequisites: a supported Node.js version for the selected Next.js release, npm, Git. Live mode additionally requires credentials for the selected external AI provider. Optional development skills may have separate prerequisites (e.g. browser or local runtime); check their installed instructions without forcing new app dependencies or machine-wide changes.
+| Dependency | Pinned version |
+| --- | --- |
+| Next.js / eslint-config-next | 16.5.2 |
+| React / React DOM | 19.3.1 |
+| TypeScript | 5.9.3 |
+| Tailwind CSS / @tailwindcss/postcss | 4.3.5 |
+| PostCSS | 8.5.35 |
+| ESLint | 9.39.5 |
+| tsx (Node test runner TSX loader) | 4.23.16 |
+| @types/node | 24.19.5 |
+| @types/react / @types/react-dom | 19.3.4 / 19.3.0 |
+
+TypeScript 5.9.3 satisfies the selected Next.js ESLint configuration's `<6.1.0` peer constraint. ESLint runs directly through its flat config; builds and lint are separate checks. See the official [Next.js setup](https://nextjs.org/docs/app/getting-started/installation), [ESLint configuration](https://nextjs.org/docs/app/api-reference/config/eslint) and [Tailwind Next.js setup](https://tailwindcss.com/docs/installation/framework-guides/nextjs).
+
+Known tooling limitation: npm marks ESLint 9 as unsupported upstream. It is pinned because the selected Next.js configuration includes React, accessibility and import plugins whose peer ranges exclude ESLint 10. ESLint 10 was checked and rejected due to those peer conflicts; no peer overrides are used. Revisit together with compatible plugin updates. npm also reports an unapproved esbuild postinstall script in this environment; no machine-wide script policy was changed. The scaffold tests use the installed platform binary.
+
+### Install and run
 
 ```bash
 npm ci
@@ -154,9 +183,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-On Windows PowerShell, replace the copy command with `Copy-Item .env.example .env.local`. Open the development URL printed by the server (typically http://localhost:3000).
+On Windows PowerShell, replace the copy command with `Copy-Item .env.example .env.local`. Copy only if `.env.local` does not already exist; preserve existing values. Open [Home](http://localhost:3000) and [Arena](http://localhost:3000/arena), or use the URL printed by the server if the port differs. Both routes have working navigation.
 
-Configure `.env.local` with the variables documented in the generated `.env.example`. Proposed contract:
+`.env.local` is ignored by Git; `.env.example` contains empty placeholders and `AI_MODE=mock`. No environment variables are consumed by the P1 shell, and no credentials are required to run it. These names reserve the future server-side configuration:
 
 | Variable | Purpose |
 | --- | --- |
@@ -164,20 +193,33 @@ Configure `.env.local` with the variables documented in the generated `.env.exam
 | AI_BASE_URL | Optional provider endpoint if the selected API supports configuration |
 | AI_MODEL_FAST | Provider's valid economical/fast model ID |
 | AI_MODEL_REASONING | Provider's valid evaluation/deep reasoning model ID; can match fast model |
-| AI_MODE | Explicit live or mock mode; mock is visibly labeled |
+| AI_MODE | Reserved live/mock selection; defaults to mock in the example. Neither AI mode is implemented in P1 |
 
 Model IDs and endpoint must be verified with the provider. Do not put actual credentials in this README, .env.example, Git, frontend code or screenshots.
 
-Planned verification commands (scaffolding must make these scripts available, or document actual equivalents):
+### Verify and run production locally
 
 ```bash
 npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run start
 ```
 
-Automated tests default to mock provider calls. Conduct live smoke tests separately with synthetic inputs and controlled cost. Public deployment must protect API spend and rate limits.
+`typecheck` runs `next typegen` before `tsc --noEmit`, so route types are available on a fresh checkout. Run build/type generation sequentially; they share generated files in `.next/`. `start` requires a successful build and uses port 3000 by default; stop the dev server first or pass `-- --port 3001`.
+
+`npm test` uses Node's real test runner with `tsx` to render the synchronous shell components through React DOM Server. Three smoke tests check route links, accessible navigation and truthful empty/scaffold states. These are component smoke checks, not an end-to-end browser suite or proof of AI inference. Future provider tests must use mocks by default; live smoke tests require synthetic inputs and controlled cost.
+
+Manual check: open `/`, follow **Open Arena**, verify the empty state, follow **Return home**, and repeat through header links. Tab from the top to verify **Skip to content** and visible link focus. Check a narrow viewport for wrapping and overflow. Public deployment and provider spend controls remain later work.
+
+P1 verification: dependency installation (including clean `npm ci`), lint, typecheck, all three smoke tests and production build passed. Development and production servers started successfully. Browser access to the local origin was declined in the agent environment, so rendered navigation, responsive appearance and HTTP route responses remain for human verification. Build output confirms both routes are generated; this does not substitute for a live browser check.
+
+### P1 tooling scope
+
+`next.config.ts` disables Next.js agent-rule generation and automated agent upgrade instructions to preserve the human-owned `AGENTS.md`. It does not configure static export or change the server runtime.
+
+Used `ui-ux-pro-max:ui-ux-pro-max` 2.15.0 for targeted Next.js routing/server-component guidance. Its Python search and React/Next.js/Tailwind data are available. `taste-skill:design-taste-frontend` 2.5.1 and the `figma:*` skills from claude-cowork's Figma plugin 2.2.127 are listed in this Codex session but were not used for the scaffold. Astryx (`astryx`, plugin 0.1.0), Hallmark (`hallmark`, 2.0.0) and Emil (`emil`, 1.0.0) were found in the local Claude plugin inventory during P0A, but are absent from the active Codex skill list. No skills or component libraries were installed or modified. The full design system and Astryx compatibility gate remain P1B work.
 
 ## AI and data integrity
 
