@@ -1,6 +1,6 @@
 # Arena API contract — BE-01, version 1
 
-This is a proposed contract plus executable, dependency-free validators. **No endpoint, AI provider, database, authentication or session persistence is implemented.** The current UI remains the P1 scaffold. All examples are synthetic mocks, not live AI results or a real challenge catalog.
+Version 1 covers the implemented challenge GET endpoints (BE-02) and the proposed Arena POST endpoints (BE-01). The validators are dependency-free. The JSON mock examples remain separate from the local catalog served by the GET handlers.
 
 ## Ownership and imports
 
@@ -64,9 +64,9 @@ All fields below are required unless explicitly marked optional. Array element f
 
 Offsets are **zero-based UTF-16 indices**, end-exclusive, into exact untrimmed submission/answer text. They are not UTF-8 byte offsets or Unicode code-point offsets. For example, `"  🧪 pilot".slice(2, 4)` is `"🧪"`. No invented quotes; answer references resolve by one-based question turn. A question can cite only submission text or **earlier** answered turns, never its own/future answer. Verdict references may cite any answered turn.
 
-## Proposed endpoints
+## Endpoints
 
-All successes are HTTP **200**, `Content-Type: application/json`, using the payloads below without an additional envelope. All failures use `ApiErrorResponse`. There are no create-session endpoints, auth headers, cookies, database lookups or implemented persistence in BE-01. GET has no body and no query parameters; future handlers should reject unsupported query fields with 400. Decode `[id]` once and pass it to `validateChallengeId`; optionally pass that requested ID to `validateChallengeResponse` to check response identity.
+All successes are HTTP **200**, `Content-Type: application/json`, using the payloads below without an additional envelope. Handled failures use `ApiErrorResponse`. GET takes no body or query parameters and rejects unsupported query fields with 400. The detail handler awaits the Next.js `params` promise and validates the segment decoded by Next.js. Both handlers read the same server catalog, which is validated and cached on first use. The implemented sample ID is `campus-room-pilot`.
 
 | Endpoint | Request | Success response | Planned failure statuses |
 | --- | --- | --- | --- |
@@ -74,6 +74,8 @@ All successes are HTTP **200**, `Content-Type: application/json`, using the payl
 | `GET /api/challenges/[id]` | Path `id: string`, no body/query | `{challenge: Challenge}` | 400 malformed ID/query, 404, 500 |
 | `POST /api/arena/question` | `{sessionId, challengeId, submission, turns}`; 0..3 fully answered turns | `{sessionId, challengeId, mode: live \| mock, question: JudgeQuestion}` | 400, 404, 409, 413, 415, 429, 500, 502, 503, 504 |
 | `POST /api/arena/verdict` | Same fields; exactly 4 fully answered turns | `{sessionId, challengeId, mode: live \| mock, verdict: FinalVerdict}` | 400, 404, 409, 413, 415, 429, 500, 502, 503, 504 |
+
+The JSON error envelope applies once a request reaches a handler. Next.js can reject malformed URL encoding before dispatch, for example `/api/challenges/%FF` returns a framework-generated HTML 400. Encode one path segment with `encodeURIComponent(id)` and check the response content type before parsing JSON.
 
 Every POST field is required. `turns: []` is required for the initial question. `mode` is server-owned configuration returned on each AI response; Frontend must visibly label `mock` as **Simulated AI**. No automatic fallback from live errors to mock success. Response session/challenge IDs must equal the request's IDs.
 
@@ -133,7 +135,7 @@ Error response, HTTP 404:
 }
 ```
 
-Complete valid JSON for **all four endpoint responses**, the follow-up request/response and the four-turn verdict request/response is in [api-examples.json](./api-examples.json). Keys correspond directly to their endpoint/type names. Do not call the nonexistent routes for mock development; intercept the intended fetch in the Frontend's mock layer or inject these typed payloads. No mock runtime has been wired into the application by BE-01.
+Complete mock JSON for **all four endpoint responses**, the follow-up request/response and the four-turn verdict request/response is in [api-examples.json](./api-examples.json). The mock `campus-booking` ID belongs to the examples. Use `/api/challenges` to discover IDs in the running server catalog. For the proposed POST endpoints, inject these typed payloads into the Frontend's mock layer.
 
 ```ts
 import examples from "../../docs/api-examples.json"; // Adjust relative path to your mock file.
@@ -177,4 +179,4 @@ In the mock: evidence `2/5 × 60 = 24`; feasibility `3/5 × 40 = 24`; total **48
 
 ## Verification scope
 
-`tests/arena-contracts.test.tsx` runs under the existing Node + tsx test command (the `.tsx` suffix matches its current discovery pattern; it contains no UI). It validates JSON mocks, required fields, boundaries, provenance, rubric weights/scales/anchors, finite scores, quote resolution/UTF-16 offsets, persona/turn order, dependent follow-up, lifecycle gates, request/response identity, deterministic totals and errors. These tests make no HTTP or AI calls. Route handlers, raw-stream size/content-type handling, rate/spend limits, live semantic follow-up quality and verdict concurrency/idempotency remain future implementation work.
+`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers repository validation and calls the GET handlers directly to check their JSON responses. Both suites run under the existing Node + tsx test command. The proposed POST handlers, raw-stream size/content-type handling, rate/spend limits, live follow-up quality and verdict concurrency remain future work.

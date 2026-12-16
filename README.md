@@ -8,7 +8,7 @@ HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turn
 
 **Status:** P1 application scaffold. The home (`/`) and Arena entry (`/arena`) pages provide working navigation and an honest empty state. Challenge catalog, sprint, War Room, AI integration and verdict features remain planned. No deployment or live AI is implemented.
 
-BE-01 adds shared domain types, runtime validators, deterministic scoring and proposed API contracts. Frontend can use the tested synthetic JSON examples in [API contract](./docs/api-contract.md) and [API examples](./docs/api-examples.json). The four API endpoints are documented only; no Route Handlers are implemented.
+BE-01 defines the shared domain types, runtime validators and API contracts. BE-02 serves an original simulated challenge from a validated local catalog through `GET /api/challenges` and `GET /api/challenges/[id]`. The Arena UI and AI endpoints remain at their previous stages. The [API contract](./docs/api-contract.md) describes the live GET endpoints and links to the tested [mock examples](./docs/api-examples.json).
 
 ## Problem
 
@@ -42,7 +42,7 @@ The MVP prioritizes one high-quality challenge, three distinct judge personas, a
 
 ## Proposed architecture
 
-The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server; static export is not configured. API handlers and the AI adapter below are planned boundaries, not implemented services.
+The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server. The challenge GET handlers are implemented, and the AI adapter is planned.
 
 - Next.js App Router + TypeScript + React 19+ (compatible with the selected Next.js release) + Tailwind CSS.
 - Astryx is the preferred component-library candidate, conditional on a small integration gate; accessible React + Tailwind is the fallback without changing the backend.
@@ -98,7 +98,10 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   ├── layout.tsx
 │   │   ├── page.tsx
 │   │   ├── api/
-│   │   │   └── .gitkeep
+│   │   │   └── challenges/
+│   │   │       ├── [id]/route.ts
+│   │   │       ├── errors.ts
+│   │   │       └── route.ts
 │   │   └── arena/
 │   │       ├── .gitkeep
 │   │       └── page.tsx
@@ -112,19 +115,21 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── hooks/
 │   │   └── .gitkeep
 │   ├── lib/
-│   │   └── ai/
-│   │       └── .gitkeep
+│   │   ├── ai/
+│   │   │   └── .gitkeep
+│   │   └── challenge-repository.ts
 │   ├── contracts/
 │   │   ├── arena-api.ts
 │   │   └── arena-validation.ts
 │   ├── data/
-│   │   └── .gitkeep
+│   │   └── challenges.ts
 │   └── types/
 │       └── arena.ts
 ├── public/
 │   └── .gitkeep
 ├── tests/
 │   ├── arena-contracts.test.tsx
+│   ├── challenges.test.tsx
 │   └── scaffold.test.tsx
 └── docs/
     ├── api-contract.md
@@ -147,7 +152,7 @@ These boundaries apply to the shared scaffold and future implementation. Root la
 | `src/components/ui/` | Shared UI primitives within the chosen design system | Frontend |
 | `src/features/arena/` | Arena workflow UI and client session state | Frontend |
 | `src/hooks/` | Reusable React hooks | Frontend |
-| `src/lib/` | Supporting modules; currently only the AI boundary is reserved | Coordinate additions outside `ai/` |
+| `src/lib/` | Supporting modules, including the Backend challenge repository | Coordinate new shared modules |
 | `src/lib/ai/` | Server-only AI adapter, fixed prompts and provider transport | Backend |
 | `src/contracts/` | Provider-independent API request/response schemas and associated types | Shared |
 | `src/data/` | Canonical server-owned synthetic or authorized challenge fixtures | Backend |
@@ -201,6 +206,8 @@ On Windows PowerShell, replace the copy command with `Copy-Item .env.example .en
 | AI_MODE | Reserved live/mock selection; defaults to mock in the example. Neither AI mode is implemented in P1 |
 
 Model IDs and endpoint must be verified with the provider. Do not put actual credentials in this README, .env.example, Git, frontend code or screenshots.
+
+With the dev server running, request `/api/challenges` and `/api/challenges/campus-room-pilot` to inspect the catalog and the 35-minute Campus Room Booking Pilot brief. Both routes return the complete challenge, including the simulation rubric and provenance. The catalog uses local fixtures and needs no credentials.
 
 ### Verify and run production locally
 
