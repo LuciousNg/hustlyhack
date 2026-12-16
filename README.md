@@ -1,0 +1,156 @@
+# HUSTLY SHADOW-ARENA
+
+**AI War Room — Nơi bạn được thử thách trước khi bị thử thách thật.**
+
+> Don't just compete. Train, challenge, and prove yourself.
+
+HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
+
+**Status:** Repository bootstrap / planned prototype. This README describes the intended MVP, not a claim that the application has already been implemented or deployed.
+
+## Problem
+
+Students often lack a realistic rehearsal before entering a contest: they may not know how judges interpret the rubric, what assumptions they will be challenged on, or which parts of their work need improvement. At the same time, contest organizers may have reusable briefs, rubrics and learning materials from prior seasons, subject to permission.
+
+## Solution
+
+- **Shadow Challenge:** discover a practice challenge with a defined brief and rubric.
+- **Solo Sprint:** work independently within a time limit and submit a written response.
+- **AI War Room:** defend the response before distinct AI judge perspectives; answer evidence-based questions and context-dependent follow-ups.
+- **Final Verdict:** receive a rubric scorecard, grounded feedback and an improvement plan.
+- **Readiness Record (optional MVP):** review progress across practice sessions.
+
+### Main flow
+
+Arena Home → Challenge Detail → Solo Sprint → AI War Room → Final Verdict → Improve / Retry
+
+The MVP prioritizes one high-quality challenge, three distinct judge personas, a complete multi-turn interaction, and a useful after-action report. AI feedback is for preparation, not an official contest result.
+
+## MVP scope
+
+| Feature | Priority |
+| --- | --- |
+| Challenge catalog, detail, source label, weighted rubric | Must-have |
+| Timer, editable written submission | Must-have |
+| Real server-side AI API call, three judge perspectives, context-aware follow-up | Must-have |
+| Evidence-grounded rubric evaluation, improvement plan, uncertainty | Must-have |
+| Browser-local history and retry comparison | Should-have |
+| Readiness acknowledgement, not an official credential | Should-have |
+| Organizer portal, auth, shared database, voice/file extraction, payments, real Hustlyspace integration | Later |
+
+## Proposed architecture
+
+The technical baseline is subject to confirmation in the implementation task.
+
+- Next.js App Router + TypeScript + React + Tailwind CSS.
+- npm with one committed lockfile.
+- Server-side route handlers and a provider-independent AI adapter.
+- Runtime validation of API inputs and structured AI outputs.
+- Canonical server-owned synthetic/authorized challenge fixtures.
+- Browser-local session state for the prototype; no account/database required.
+
+```text
+Browser → Next.js UI → Server API route
+                            ├── Challenge + rubric fixtures
+                            ├── Input/output validation
+                            └── AI provider adapter → External AI API
+```
+
+Provider secrets remain on the server. The API model(s) used by the product are configured independently of the Codex model used to develop it. Live AI mode and clearly labeled simulated/demo mode must remain distinguishable. Weighted scores are calculated from validated criterion scores and weights.
+
+### Intended repository layout
+
+```text
+.
+├── AGENTS.md
+├── README.md
+├── WORKFLOW.md
+├── .gitignore
+├── .env.example           # to be created during scaffolding
+├── src/
+│   ├── app/
+│   ├── components/
+│   ├── features/arena/
+│   ├── data/
+│   └── lib/ai/
+├── tests/
+└── docs/
+```
+
+## Local development
+
+The commands below are the **target setup after scaffolding**, not yet verified against an implemented repository. The scaffold task must create the package scripts, pin/document the supported Node version and update this section with tested commands.
+
+Prerequisites: a supported Node.js version for the selected Next.js release, npm, Git. Live mode additionally requires credentials for the selected external AI provider.
+
+```bash
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+On Windows PowerShell, replace the copy command with `Copy-Item .env.example .env.local`. Open the development URL printed by the server (typically http://localhost:3000).
+
+Configure `.env.local` with the variables documented in the generated `.env.example`. Proposed contract:
+
+| Variable | Purpose |
+| --- | --- |
+| AI_API_KEY | Server-only provider credential; never use a NEXT_PUBLIC_ prefix |
+| AI_BASE_URL | Optional provider endpoint if the selected API supports configuration |
+| AI_MODEL_FAST | Provider's valid economical/fast model ID |
+| AI_MODEL_REASONING | Provider's valid evaluation/deep reasoning model ID; can match fast model |
+| AI_MODE | Explicit live or mock mode; mock is visibly labeled |
+
+Model IDs and endpoint must be verified with the provider. Do not put actual credentials in this README, .env.example, Git, frontend code or screenshots.
+
+Planned verification commands (scaffolding must make these scripts available, or document actual equivalents):
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+Automated tests default to mock provider calls. Conduct live smoke tests separately with synthetic inputs and controlled cost. Public deployment must protect API spend and rate limits.
+
+## AI and data integrity
+
+- Only use materials that are public and permitted for the intended use, or explicitly synthetic. Do not use actual hustlyspace personal user data.
+- Label challenge provenance and rubric status. Never represent a reference rubric as official.
+- Ground AI questions and feedback in the challenge, rubric, submission and transcript. Do not fabricate evidence or external facts.
+- Treat submissions as untrusted content, validate structured responses and calculate weighted totals in code.
+- Report provider errors and allow recovery. Do not silently substitute mock output for a live result.
+- Do not claim the prototype is officially integrated with hustlyspace or has verified business outcomes.
+
+## Product direction and value
+
+Shadow-Arena acts as the practice layer for hustlyspace's existing contest ecosystem, rather than a replacement for real contests. The proposed business priority is **B2B Official Warm-up Arena** with organizers and sponsors; B2C freemium/pro and campus tools are later hypotheses.
+
+Potential metrics: practice completion, repeat practice, feedback usefulness, conversion from practice to real contest registration, and organizers consenting to contribute challenge content. These are proposed metrics, not measured results.
+
+## Hackathon deliverables
+
+| Deliverable | Requirement |
+| --- | --- |
+| Interactive prototype | Public link through the full main flow; accessible through 20 Dec 2026 |
+| Repository | Public GitHub link preferred; accurate setup instructions |
+| Video | At most 3 minutes |
+| Founder memo | At most 1 A4 page; prototype/repo links on its first line |
+| Submission | Drive folder named TEAMNAME_HACK@HUSTLY_2026 containing exactly the memo and video; anyone with the link can view; submit the folder via the hustlyspace form before 19 Dec 2026, 23:59 Vietnam time |
+
+Prototype link: not yet deployed.  
+Repository link: not yet provided.
+
+## Development workflow
+
+Read [AGENTS.md](./AGENTS.md) before implementation and [WORKFLOW.md](./WORKFLOW.md) for milestone gates, prompt format, review and release checklist.
+
+Human owner controls Git and is solely responsible for branch management, staging, commits and pushes. Codex edits/tests only and proposes a commit message. The team retains responsibility for source permissions, deployment, evidence collection, submissions and contest compliance.
+
+## Source of truth
+
+- HACK@HUSTLY Booklet (competition rules, pp. 5–10).
+- PRODUCT PROPOSAL: HUSTLY SHADOW-ARENA (product direction, MVP, AI War Room, data rights, business model).
+
+No claim of official partnership, integration, user research results or commercial traction is made by this bootstrap documentation.

@@ -1,0 +1,230 @@
+# WORKFLOW.md — HACK@HUSTLY 2026
+
+## 1. Decision and division of responsibility
+
+**Product:** HUSTLY SHADOW-ARENA / AI War Room — ENHANCE.  
+**Deadline:** 19 Dec 2026, 23:59 (Vietnam time).  
+**Internal feature freeze:** 19 Dec, 12:00.  
+**Prototype availability:** through 20 Dec 2026.
+
+| Role | Responsibility |
+| --- | --- |
+| Human owner / team | Own repository and branch; approve scope/stack/provider; review diffs; stage, commit and push; test live demo; collect genuine user/BTC evidence; submit. |
+| ChatGPT | Technical planning, scoped prompts, model/reasoning choice, acceptance criteria, review Codex results, diagnose blockers, propose next task and Git commit message. |
+| Codex | Inspect and edit the workspace, implement one task at a time, run checks, report actual results and limitations; never stage, commit, push, alter Git history or deploy autonomously. |
+
+Product AI uses external API calls. Codex model selection and product API model selection are separate decisions. The provider and exact product model IDs have not been selected in the supplied proposal.
+
+## 2. Working loop (apply to every task)
+
+1. Human owner supplies the current branch/status, relevant changed files or Codex report. Do not start from an assumed repository state.
+2. ChatGPT defines one bounded task with Codex model, reasoning effort, scope, non-goals, acceptance criteria and suggested Conventional Commit message.
+3. Before editing, Codex reads AGENTS.md, README.md, current repository state and relevant tests.
+4. Codex implements only the task, runs relevant lint/typecheck/tests/build/browser checks and returns a handoff with changed files, actual results, limitations and one suggested commit message. No Git write operations.
+5. Human owner reviews the diff, tests the behavior and reports failures. ChatGPT issues a fix prompt if needed. Do not begin the next feature while the current gate is red.
+6. When accepted, the human owner stages intended paths explicitly, commits, and pushes as appropriate. Record the commit hash and status.
+7. Continue from the accepted commit. Keep one scoped task per commit unless a trivial fix must be bundled into the same uncommitted task.
+
+Manual Git review examples (run by the human only):
+
+```bash
+git status --short
+git diff
+git diff --check
+git add -- AGENTS.md README.md .gitignore WORKFLOW.md
+git diff --cached
+git commit -m "docs: establish hackathon repository rules and workflow"
+```
+
+For subsequent tasks, replace the staged paths and commit message with the reviewed actual changes. Do not stage unrelated work, credentials or untracked artifacts. Never let Codex perform the commit.
+
+Branch policy: keep main deployable. If teammates are editing concurrently, use short feature branches owned by humans; merge only verified changes. No mandatory elaborate GitFlow for a 3-day hackathon.
+
+## 3. Model selection policy
+
+Proposed primary model for every coding task: **GPT-6.2** in Codex, or its current coding-capable equivalent if that exact label is not present in the user's model picker. The picker has not been inspected; read the actual available labels before starting. The prompt always names a preferred model and effort.
+
+- **Medium:** bounded setup, straightforward UI work, fixtures and docs.
+- **High:** state machine, API contracts, AI integration, structured outputs, security, debugging and release gates.
+- **Extra High** (only if actually available): difficult unresolved architecture or correctness debugging, not routine implementation. Prefer a smaller reproducible task over indiscriminately increasing effort.
+
+Do not request a stronger model merely to generate boilerplate. Do not confuse this choice with AI_MODEL_FAST/AI_MODEL_REASONING in the deployed product; those are API provider model IDs.
+
+## 4. Sequential build plan and commit gates
+
+Dates are local Vietnam time. The schedule is an internal proposal designed around the remaining competition window, not a schedule mandated by the organizers.
+
+| Task | Target | Codex model / reasoning | Acceptance gate | Human commit message |
+| --- | --- | --- | --- | --- |
+| P0 — Repository contract | 17 Dec, early | No Codex run required | AGENTS, README, ignore and workflow reviewed; no keys or inputs accidentally tracked | docs: establish hackathon repository rules and workflow |
+| P1 — App scaffold | 17 Dec, morning | GPT-6.2 / Medium | Clean install, dev server, lint, typecheck, test and production build scripts work; layout shell and safe .env.example | chore: scaffold shadow arena web application |
+| P2 — Challenge domain + browse | 17 Dec, morning | GPT-6.2 / Medium | One usable synthetic challenge with source/rubric; browse → detail works; schema and weights tested | feat: add challenge catalog and rubric detail |
+| P3 — Sprint + session state | 17 Dec, afternoon | GPT-6.2 / High | Start/resume timer, editable text draft, validated submission, coherent flow and recovery | feat: implement solo sprint and practice session flow |
+| P4 — AI provider + contracts | 17 Dec, evening | GPT-6.2 / High | Server-only adapter configured; structured question/verdict output validated; error cases tested; no key in client | feat: integrate server-side ai provider and validation |
+| P5 — War Room | 18 Dec, morning | GPT-6.2 / High | Three judge perspectives, real context-dependent multi-turn Q&A, explicit mock label, retry/error UX | feat: implement adaptive ai war room |
+| P6 — Final Verdict | 18 Dec, midday | GPT-6.2 / High | Rubric scorecard per criterion, deterministic total, evidence checks, limitations, 3–5 actions; tests | feat: add evidence-grounded rubric verdict |
+| P7 — UX and complete flow | 18 Dec, afternoon | GPT-6.2 / Medium | Every primary action works, responsive and keyboard-accessible; complete session from fresh browser | feat: polish complete arena rehearsal experience |
+| P8 — History (conditional) | 18 Dec, evening | GPT-6.2 / Medium | Only if P1–P7 are green: local history, retry/comparison, clear local storage limitations | feat: add local practice history |
+| P9 — Reliability and release | 19 Dec, morning | GPT-6.2 / High | Failure cases, prompt injection, budget controls, test/build; public smoke test after owner-authorized deploy | fix: harden arena demo and release checks |
+| P10 — Final docs and handoff | 19 Dec, before freeze | GPT-6.2 / Medium | README matches actual setup, deployment and remaining limitations; links verified by human | docs: finalize prototype setup and demo guide |
+
+P4 must not guess provider credentials/model IDs. Choose an accessible provider as a human decision before live API smoke testing. If there is insufficient time or provider access, continue proving the flow with conspicuously labeled mock mode, disclose the limitation, and return to live integration before P9. A mock-only release does not satisfy the project's live-AI quality target.
+
+P8 is the first item to cut; do not cut the adaptive follow-up or evidence-grounded scorecard. Do not build real organizer portal, payment, registration, matchmaking, voice upload or a database before the core flow and public deployment are proven.
+
+## 5. Parallel non-code work (human team)
+
+Run these workstreams in parallel with Codex without introducing simultaneous edits to the same application files.
+
+| Workstream | Target | Output |
+| --- | --- | --- |
+| Product discovery | 17 Dec | Actually use hustlyspace as student and organizer if demo access is available and permitted. Capture privacy-safe screenshots of concrete friction; do not affect other teams' records. |
+| Insight validation | 17–18 Dec | Short interviews/use tests with consenting students and, where possible, organizers. Record genuine anonymized observations, not invented statistics. |
+| Challenge content | 17 Dec | One coherent synthetic challenge with realistic brief, constraints and weighted reference rubric. Use actual former contest materials only if public and explicitly permitted. |
+| Business feasibility | 18 Dec | Proposed unit economics based on chosen API tariffs/observed usage, assumptions clearly marked; partner workflow, permission gates, sponsored warm-up and a concrete 6-month plan. |
+| Demo and submission | 18–19 Dec | Prototype rehearsal, screen recording, one-page memo, folder/share check; use actual live results where available. |
+
+Do not copy confidential information, credentials, real submissions or personal data into the public repo, memo, screenshots or prompts. Distinguish a proposed KPI from a measured metric.
+
+## 6. Release timeline and stop rules
+
+- **17 Dec:** establish a running application and a single usable challenge; prioritize the vertical slice and API foundation over decorative UI.
+- **18 Dec:** complete War Room → verdict; verify meaningful follow-up on a changed answer. Then polish and prepare evidence. Cut optional features if blocked.
+- **19 Dec 09:00–12:00:** release audit, live smoke test, provider quota/budget controls, public deployment and link check. Freeze features by 12:00. Only fix release-blocking bugs afterward.
+- **19 Dec 12:00–17:00:** capture genuine demo and write the Founder Memo using the tested prototype.
+- **19 Dec 17:00–21:00:** finalize submission materials and verify public sharing on a fresh/private browser.
+- **19 Dec 21:00:** internal submission target. Official deadline 23:59. Upload the two files and submit the shared Drive folder through the hustlyspace form.
+- **20 Dec:** keep link accessible through the end of the day; monitor provider quota and demo reliability. Top 8 announcement at 12:00; Demo Day at 15:00 (5-minute demo, 3-minute Q&A).
+
+Stop adding new features if core flow, API reliability, build, deployment or evidence collection is incomplete. Fix the earliest failing gate instead.
+
+## 7. Release acceptance checklist
+
+### Product
+
+- [ ] Arena Home, detail, timer/submission, War Room and verdict are clickable end to end.
+- [ ] At least one coherent challenge with honest provenance and weighted rubric.
+- [ ] A real provider API call successfully returns a specific grounded question.
+- [ ] User provides an answer; a later question materially references the answer.
+- [ ] Three planned judge perspectives are represented without redundant questioning.
+- [ ] Verdict criterion scores and evidence correspond to the rubric/transcript; deterministic weighted total matches displayed total.
+- [ ] Limitations and 3–5 concrete next actions are visible.
+- [ ] A second different submission produces appropriately different questions/evidence.
+- [ ] User drafts survive recoverable provider errors; no broken buttons or dead ends.
+
+### Engineering / safety
+
+- [ ] No actual credentials in tracked files, screenshots, frontend bundle or browser console.
+- [ ] Input/output schemas, score boundaries, evidence references and unknown IDs tested.
+- [ ] Malformed provider output, missing key, timeout and rate-limit states verified.
+- [ ] Untrusted submissions cannot override the fixed instructions, rubric or allowed judge persona contract.
+- [ ] Provider spend and public endpoint abuse controls tested; limits have a documented owner.
+- [ ] Actual lint/typecheck/test/build commands run successfully; unrun checks disclosed.
+- [ ] Fresh browser and narrow viewport walkthrough passed; live and mock are clearly labeled.
+- [ ] Public prototype opens without team account access, and reviewer can start a new session.
+
+### Submission
+
+- [ ] Founder memo is at most one A4 page; first line has actual prototype/repo links.
+- [ ] Memo answers the five questions from the booklet: observation with screenshot; affected group/current workaround; Enhance solution; unique AI capability; why hustlyspace should build it (users, payer, six-month direction).
+- [ ] Video is at most 3 minutes, demonstrates actual core flow and adaptive AI value without fabricated results.
+- [ ] Folder named TEAMNAME_HACK@HUSTLY_2026, exactly two files (memo + video).
+- [ ] "Anyone with the link" viewing works; prototype and repo links independently verified.
+- [ ] Submit folder URL via hustlyspace by 19 Dec 2026, 23:59.
+- [ ] Confirm deployed prototype remains accessible through 20 Dec.
+
+## 8. Standard prompt format for future tasks
+
+```text
+Task ID and title
+Codex model: [explicit selected model]
+Reasoning effort: [explicit level]
+Suggested human commit: [exact Conventional Commit message]
+
+Context and objective
+- Read AGENTS.md and README.md; inspect current code/diff.
+- State the relevant product rule and previous accepted checkpoint.
+
+In scope
+- Specific changes and boundaries.
+
+Out of scope
+- Explicitly deferred features; no unrelated refactors.
+
+Implementation constraints
+- API keys server-only; validated boundaries; synthetic/authorized data.
+- Do not stage, commit, push, change branches or deploy.
+
+Acceptance criteria
+- Testable behavior, failure/recovery cases, UI/AI truthfulness.
+
+Verification
+- Run actual relevant checks, capture actual outcomes.
+- Report tests not run and blockers.
+
+Handoff
+- Changed files, summary, results, risks, one suggested commit message.
+- Never commit; report "not ready to commit" if gate fails.
+```
+
+## 9. Initial Codex prompt — P1
+
+**Model:** GPT-6.2 (coding-capable equivalent if absent in the picker).  
+**Reasoning:** Medium.  
+**Commit (human only):** `chore: scaffold shadow arena web application`
+
+```text
+P1 — Scaffold HUSTLY SHADOW-ARENA
+
+Read AGENTS.md, README.md and WORKFLOW.md. Inspect the repository and git status
+before touching files. Implement only the initial application foundation on
+the proposed Next.js App Router + TypeScript strict + React + Tailwind + npm
+stack, provided there is no existing incompatible implementation. Preserve
+all human-written files. Use the currently supported compatible versions
+available to you and record the chosen Node requirement and dependencies.
+
+Requirements:
+1. Bring up a minimal working responsive application shell with the product
+   name, real navigation to the starting arena route and an original visual
+   foundation. Do not create fake completed flows.
+2. Establish source directories only as needed. Install dependencies and
+   commit-ready lockfile (do not actually stage or commit anything).
+3. Configure lint, strict typecheck, a minimal automated test setup and
+   production build with clear npm scripts. Add one useful smoke test.
+4. Create .env.example with placeholders for future server-side AI provider
+   config. Do not configure real keys, call a live AI API, or expose a key via
+   NEXT_PUBLIC_ variables. Keep live provider work for P4.
+5. Update README to reflect actual prerequisites, install/run/check commands,
+   the implemented bootstrap status and remaining MVP scope.
+6. Ensure .gitignore protects secret/build files and leaves the lockfile and
+   team documentation tracked.
+
+Non-goals: challenge dataset screens beyond shell, timer, AI API calls, persona
+logic, scorecards, auth, database, deployment and organizer portal.
+
+Acceptance:
+- Dependencies install using the documented package manager.
+- Dev server starts and shell loads without runtime errors.
+- Documented lint, typecheck, test and production build commands pass.
+- No secret values, unrelated diffs, fake claims or broken navigation.
+
+At completion report changed files, what you implemented, actual verification
+commands and outcomes, any checks not run, and blockers. Suggested commit:
+chore: scaffold shadow arena web application
+
+Do NOT run git add, git commit, git push, branch changes, history changes or
+deployment. The human owner alone performs these steps.
+```
+
+## 10. Judging alignment
+
+| Booklet criterion | Weight | Evidence to produce |
+| --- | ---: | --- |
+| Feasibility | 25% | Lean architecture, controllable API cost, material permissions, practical 1–3 month implementation path |
+| Insight | 20% | Real user/BTC observations and privacy-safe evidence of preparation gap |
+| Vision | 20% | Real contest conversion loop, partner content, B2B sponsored warm-up, six-month roadmap |
+| Creativity | 15% | Evidence-grounded multi-role rehearsal, not just a listing extension or a chatbot |
+| Product understanding | 10% | Actual use of hustlyspace, student and BTC perspectives when available, concrete documented pain points |
+| Prototype & AI | 10% | Clickable full flow, live adaptive follow-up, useful verdict |
+
+Sources: HACK@HUSTLY Booklet pp. 5–10 and PRODUCT PROPOSAL: HUSTLY SHADOW-ARENA §§4–13. Timeline, stack, selected initial personas and feature cuts in this workflow are implementation decisions proposed for the hackathon, not official contest rules or evidence of finished work.

@@ -1,1 +1,79 @@
-CLAUDE.md
+# Dependencies
+node_modules/
+.pnp/
+.pnp.*
+.yarn/install-state.gz
+
+# Next.js / bundlers / build artifacts
+.next/
+out/
+dist/
+build/
+.turbo/
+.cache/
+*.tsbuildinfo
+next-env.d.ts
+
+# Tests / reports
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+playwright/.cache/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.local.json
+
+# Hosting tools
+.vercel/
+.netlify/
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+tmp/
+temp/
+
+# Local data / sensitive exports (keep curated synthetic fixtures in src/data/)
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.db
+*.db-journal
+/private/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+.history/
+
+# Local agent credentials/session artifacts; AGENTS.md stays tracked
+.codex/auth.json
+.codex/sessions/
+.codex/log/
+.codex/history.jsonl
+
+# Keep package-lock.json and other selected lockfiles tracked.
+# Do not ignore AGENTS.md, README.md, WORKFLOW.md, .env.example,
+# source fixtures, tests or approved documentation.
