@@ -137,7 +137,8 @@ Upstream references for the public plugin families (the locally installed versio
 
 - Read this file, README, WORKFLOW.md, applicable nested AGENTS.md files, and the existing code before editing. On UI tasks also read the agreed design-system document and the applicable installed skill instructions.
 - Begin with read-only repository inspection: git status --short, existing files, package scripts, relevant tests and current diff. Respect existing user changes.
-- Implement only the active task; prefer small changes that can be reviewed and committed independently.
+- Implement only the active prompt/attempt; prefer small changes that can be reviewed and committed independently. Never auto-advance to another phase or run a backlog of prompts. Stop after the handoff and wait for explicit human review/approval. If the owner finds defects, work only on the next scoped correction prompt. A reported successful test is not human acceptance.
+- A read-only preflight/review task must not modify files, dependencies, configuration, Git state or deployment, even if it detects a fix; report it for the next authorized task.
 - Keep types, validation and domain logic separate from rendering and provider transport where useful. Prefer clear simple code over speculative abstractions.
 - Preserve accessibility, keyboard navigation, readable contrast, responsive layouts and semantic controls. Include loading, disabled, empty, error and recovery states.
 - User-visible buttons and actions must work. Avoid decorative controls that do nothing. Do not label a simulated capability as fully implemented.
@@ -155,7 +156,7 @@ Codex may inspect Git using read-only commands such as git status, git diff and 
 
 Codex MUST NOT run git add, git commit, git push, git merge, git rebase, git reset, git checkout, git switch, git stash, git tag, git clean or history-changing/staging commands unless the human explicitly changes this policy. Never stage, commit, push, create branches, discard local edits or modify remotes autonomously.
 
-At the end of each task, suggest exactly one Conventional Commit message matching the actual completed scope. Do not execute it. If the task is incomplete or tests fail, report that it is not ready to commit.
+At the end of an implementation attempt, suggest exactly one Conventional Commit message matching the actual completed scope, subject to the human review gate. Do not execute it. If the task is incomplete or tests fail, report that it is not ready to commit. For a read-only task, state "No commit (read-only)". Multiple correction attempts in one uncommitted phase may be included in the final human-reviewed logical commit.
 
 Do not use git add . as a default recommendation. The owner reviews git diff/status and stages the intended files explicitly before committing.
 
@@ -169,12 +170,12 @@ Respond after work with:
 2. Design decisions or deviations from scope.
 3. Commands executed and actual outcomes; list checks not run and why.
 4. Any blockers, security concerns, demo limitations or next dependencies.
-5. Exact suggested commit message, or "Not ready to commit" when acceptance fails.
+5. Exact suggested commit message, or "Not ready to commit" when acceptance fails; "No commit (read-only)" for a read-only task. In every case stop and await human review rather than beginning a later phase.
 
 Do not commit or push. Do not report progress as a complete feature until acceptance criteria are met.
 
 ## 9. Definition of done
 
-A task is done only when its requested behavior works, modified boundaries are validated, relevant checks ran successfully (or an explicit limitation is documented), no secrets/unauthorized data are introduced, the diff is scoped, and README reflects material setup changes.
+A task is technically ready for human review only when its requested behavior works, modified boundaries are validated, relevant checks ran successfully (or an explicit limitation is documented), no secrets/unauthorized data are introduced, the diff is scoped, and README reflects material setup changes. It is accepted only when the human owner verifies the attempt and explicitly confirms the phase gate; only then may the owner commit/push or proceed. Read-only tasks have no commit.
 
 A submission-ready MVP additionally requires an end-to-end public test on a fresh browser, a verified live AI exchange and verdict, transparent fallback/error states, an accessible prototype link, and accurate submission materials. No feature work outranks these release gates.

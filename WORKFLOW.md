@@ -15,15 +15,29 @@
 
 Product AI uses external API calls. Codex model selection and product API model selection are separate decisions. The provider and exact product model IDs have not been selected in the supplied proposal.
 
-## 2. Working loop (apply to every task)
+## 2. Human-in-the-loop working procedure (mandatory)
 
-1. Human owner supplies the current branch/status, relevant changed files or Codex report. Do not start from an assumed repository state.
-2. ChatGPT defines one bounded task with Codex model, reasoning effort, scope, non-goals, acceptance criteria and suggested Conventional Commit message.
-3. Before editing, Codex reads AGENTS.md, README.md, current repository state and relevant tests.
-4. Codex implements only the task, runs relevant lint/typecheck/tests/build/browser checks and returns a handoff with changed files, actual results, limitations and one suggested commit message. No Git write operations.
-5. Human owner reviews the diff, tests the behavior and reports failures. ChatGPT issues a fix prompt if needed. Do not begin the next feature while the current gate is red.
-6. When accepted, the human owner stages intended paths explicitly, commits, and pushes as appropriate. Record the commit hash and status.
-7. Continue from the accepted commit. Keep one scoped task per commit unless a trivial fix must be bundled into the same uncommitted task.
+The phase table is a roadmap, **not a pre-authorized sequence of commands or prompts**. The human owner controls when a task is accepted, and only ChatGPT produces the next task prompt after receiving the human owner's review. Codex must stop at the end of the active prompt. Never run the next phase automatically.
+
+For every phase, use this loop:
+
+1. Start from the last human-accepted checkpoint. Obtain the actual repository status, commit and relevant existing code before assuming the next phase is ready.
+2. ChatGPT sends **one** bounded prompt with task/attempt ID, Codex model, reasoning effort, in/out scope, acceptance checks and proposed human-only commit message.
+3. Codex implements only that attempt, runs relevant checks, then returns a report (changed files, actual commands/results, observed limitations, Git diff summary). It stops without staging, committing, pushing or beginning another task.
+4. **Human verification is required after every prompt**, even when Codex reports success: review Git diff and test the changed behavior personally. Run the documented development server when applicable; inspect the page, interaction, browser console, terminal and previously working flow as relevant. Share the Codex report, screenshots/error text and observations with ChatGPT, with credentials redacted.
+5. If any gate is red, **do not start a new feature or treat the phase as finished**. ChatGPT produces one focused correction prompt using the actual defect. The correction receives its own attempt ID (e.g. P2.2 or P2-fix-02), model/effort, scope and checks. Repeat steps 3–5 until the owner explicitly confirms acceptance. Codex must not overwrite unrelated uncommitted edits.
+6. After owner acceptance, stage reviewed paths, commit and push manually using the actual completed-scope commit message. Multiple prompt attempts for a single uncommitted phase can be included in one logical commit. A read-only checkpoint has **no commit**; an incomplete/red gate has **no feature commit**.
+7. Record the accepted commit hash (or existing hash for a read-only checkpoint), test outcome and unresolved non-blocking limitations. Only then should ChatGPT prepare the next prompt from the actual state.
+
+Use this phase state model:
+
+    READY → RUNNING → AWAITING HUMAN REVIEW
+                         ├── DEFECT FOUND → TARGETED FIX → AWAITING HUMAN REVIEW
+                         └── HUMAN ACCEPTED → HUMAN COMMIT/PUSH (if changed) → NEXT READY
+
+No backlog-wide prompt, auto-advance, or broad unsolicited refactor. The schedule is adjusted when a gate fails. A reported passing build does not substitute for the owner's review.
+
+**If repository documentation was already committed/pushed:** keep the existing Git history. Replace the local documentation with reviewed revised files; stage and commit only the revised documents as a normal new commit. Do not reset, force-push or recreate the repository. If credentials were accidentally pushed, stop and notify the owner to revoke/rotate them and address the exposure before continuing.
 
 Manual Git review examples (run by the human only):
 
@@ -57,6 +71,7 @@ Dates are local Vietnam time. The schedule is an internal proposal designed arou
 | Task | Target | Codex model / reasoning | Acceptance gate | Human commit message |
 | --- | --- | --- | --- | --- |
 | P0 — Repository contract | 17 Dec, early | No Codex run required | AGENTS, README, ignore and workflow reviewed; no keys or inputs accidentally tracked | docs: establish hackathon repository rules and workflow |
+| P0A — Read-only preflight | 17 Dec, early | GPT-6.2 / Medium | Confirm actual branch, commit, tracked-file inventory, working tree, Node/npm, available UI skills and blockers; owner reviews report | No commit (read-only) |
 | P1 — App scaffold | 17 Dec, morning | GPT-6.2 / Medium | React 19+ compatible scaffold, dev server, lint/typecheck/test/build, safe .env.example; inventory available local UI skills | chore: scaffold shadow arena web application |
 | P1B — Frontend design foundation | 17 Dec, morning | GPT-6.2 / Medium | UI UX Pro Max design-system plan; Astryx compatibility gate or verified React/Tailwind fallback; shared tokens, primitives, responsive shell; backend unchanged | feat: establish arena design system and ui foundation |
 | P2 — Challenge domain + browse | 17 Dec, morning | GPT-6.2 / Medium | One usable synthetic challenge with source/rubric; browse → detail works; schema and weights tested | feat: add challenge catalog and rubric detail |
@@ -174,7 +189,48 @@ Handoff
 - Never commit; report "not ready to commit" if gate fails.
 ```
 
-## 9. Initial Codex prompt — P1
+## 8.1. First live Codex task — P0A (read-only preflight)
+
+**Model:** GPT-6.2 (coding-capable equivalent if absent in the picker).  
+**Reasoning:** Medium.  
+**Commit:** None. Read-only task; no files should change.
+
+```text
+P0A — Repository and development environment preflight (read-only)
+
+Read AGENTS.md, README.md and WORKFLOW.md. Follow the human-in-the-loop
+checkpoint policy. The human has already pushed the bootstrap documentation
+to GitHub; inspect the actual local repository rather than assuming its state.
+
+1. Confirm current branch, latest commit hash/subject, tracked document names
+   and working-tree status using read-only Git commands. Inspect relevant root
+   files, existing source/package/lockfiles, and .gitignore rules. Report
+   whether the scaffold exists or the repository is documentation-only.
+2. Check Node.js, npm and Git versions using their installed version commands.
+   Report missing/incompatible local prerequisites without installing anything.
+3. Inspect active Codex skill inventory and relevant available installed
+   instructions for Astryx, UI UX Pro Max, Hallmark, Taste Skill, Emil Kowalski
+   skills and claude-cowork. Report exact available identifiers or unavailable/
+   unverified entries; distinguish marketplace visibility from loaded skills.
+4. Check whether sensitive-looking files are tracked, based on names and
+   safe inspection. Do not print credentials, environment values, private
+   repository tokens, full local environment dumps or private contents.
+5. Identify blockers and state whether P1 can begin from the observed state.
+   Do not scaffold, implement features, install dependencies, modify config,
+   make API calls, or modify any files.
+
+Verification: report read-only commands and actual results, current branch
+and commit, clean/dirty status, repository structure, tool versions, skill
+inventory, blockers and whether P1 is ready for human review. If a check
+cannot be performed, state that plainly. No external deployment, network
+side effects or Git write operations. Before finishing, confirm the task
+did not modify the working tree.
+
+Stop after the report. Do not start P1; await the human's explicit acceptance.
+Commit: none (read-only).
+```
+
+## 9. Initial implementation prompt — P1 (after human accepts P0A)
 
 **Model:** GPT-6.2 (coding-capable equivalent if absent in the picker).  
 **Reasoning:** Medium.  
