@@ -42,7 +42,8 @@ The MVP prioritizes one high-quality challenge, three distinct judge personas, a
 
 The technical baseline is subject to confirmation in the implementation task.
 
-- Next.js App Router + TypeScript + React + Tailwind CSS.
+- Next.js App Router + TypeScript + React 19+ (compatible with the selected Next.js release) + Tailwind CSS.
+- Astryx is the preferred component-library candidate, conditional on a small integration gate; accessible React + Tailwind is the fallback without changing the backend.
 - npm with one committed lockfile.
 - Server-side route handlers and a provider-independent AI adapter.
 - Runtime validation of API inputs and structured AI outputs.
@@ -57,6 +58,19 @@ Browser → Next.js UI → Server API route
 ```
 
 Provider secrets remain on the server. The API model(s) used by the product are configured independently of the Codex model used to develop it. Live AI mode and clearly labeled simulated/demo mode must remain distinguishable. Weighted scores are calculated from validated criterion scores and weights.
+
+### Frontend design workflow
+
+The human owner has added several Codex UI plugin marketplaces. Their actual enabled skill names and versions must be checked in the active Codex session. These are development aids, not required runtime services.
+
+- **UI UX Pro Max:** primary design-system and product UX planning, with React/Next.js guidance.
+- **Astryx:** candidate typed React UI components and theming; use only after a compatible Next.js integration, hydration, accessibility and build check. Use shipped CSS and Tailwind layout styling.
+- **Taste Skill:** optional art direction on the entry-facing UI, not a mandate to redesign application workflow screens.
+- **Hallmark:** targeted visual and accessibility audit.
+- **Emil Kowalski skills:** scoped motion and interaction refinement.
+- **claude-cowork:** contents not established; no assumed runtime or design dependency.
+
+The design system is documented during frontend setup. UI work must preserve server route handlers, API keys, AI adapter, validation and session/rubric behavior. Do not use a static Next.js export, because the product requires server-side AI requests. See the workflow for compatibility gates and sequencing.
 
 ### Intended repository layout
 
@@ -81,7 +95,7 @@ Provider secrets remain on the server. The API model(s) used by the product are 
 
 The commands below are the **target setup after scaffolding**, not yet verified against an implemented repository. The scaffold task must create the package scripts, pin/document the supported Node version and update this section with tested commands.
 
-Prerequisites: a supported Node.js version for the selected Next.js release, npm, Git. Live mode additionally requires credentials for the selected external AI provider.
+Prerequisites: a supported Node.js version for the selected Next.js release, npm, Git. Live mode additionally requires credentials for the selected external AI provider. Optional development skills may have separate prerequisites (e.g. browser or local runtime); check their installed instructions without forcing new app dependencies or machine-wide changes.
 
 ```bash
 npm ci

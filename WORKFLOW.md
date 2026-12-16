@@ -57,16 +57,19 @@ Dates are local Vietnam time. The schedule is an internal proposal designed arou
 | Task | Target | Codex model / reasoning | Acceptance gate | Human commit message |
 | --- | --- | --- | --- | --- |
 | P0 — Repository contract | 17 Dec, early | No Codex run required | AGENTS, README, ignore and workflow reviewed; no keys or inputs accidentally tracked | docs: establish hackathon repository rules and workflow |
-| P1 — App scaffold | 17 Dec, morning | GPT-6.2 / Medium | Clean install, dev server, lint, typecheck, test and production build scripts work; layout shell and safe .env.example | chore: scaffold shadow arena web application |
+| P1 — App scaffold | 17 Dec, morning | GPT-6.2 / Medium | React 19+ compatible scaffold, dev server, lint/typecheck/test/build, safe .env.example; inventory available local UI skills | chore: scaffold shadow arena web application |
+| P1B — Frontend design foundation | 17 Dec, morning | GPT-6.2 / Medium | UI UX Pro Max design-system plan; Astryx compatibility gate or verified React/Tailwind fallback; shared tokens, primitives, responsive shell; backend unchanged | feat: establish arena design system and ui foundation |
 | P2 — Challenge domain + browse | 17 Dec, morning | GPT-6.2 / Medium | One usable synthetic challenge with source/rubric; browse → detail works; schema and weights tested | feat: add challenge catalog and rubric detail |
 | P3 — Sprint + session state | 17 Dec, afternoon | GPT-6.2 / High | Start/resume timer, editable text draft, validated submission, coherent flow and recovery | feat: implement solo sprint and practice session flow |
 | P4 — AI provider + contracts | 17 Dec, evening | GPT-6.2 / High | Server-only adapter configured; structured question/verdict output validated; error cases tested; no key in client | feat: integrate server-side ai provider and validation |
 | P5 — War Room | 18 Dec, morning | GPT-6.2 / High | Three judge perspectives, real context-dependent multi-turn Q&A, explicit mock label, retry/error UX | feat: implement adaptive ai war room |
 | P6 — Final Verdict | 18 Dec, midday | GPT-6.2 / High | Rubric scorecard per criterion, deterministic total, evidence checks, limitations, 3–5 actions; tests | feat: add evidence-grounded rubric verdict |
-| P7 — UX and complete flow | 18 Dec, afternoon | GPT-6.2 / Medium | Every primary action works, responsive and keyboard-accessible; complete session from fresh browser | feat: polish complete arena rehearsal experience |
+| P7 — UX and complete flow | 18 Dec, afternoon | GPT-6.2 / Medium | Complete flow from fresh browser; Hallmark visual audit, targeted Emil interaction/motion review, Taste only for appropriate entry-facing art direction; preserve backend contracts | feat: polish complete arena rehearsal experience |
 | P8 — History (conditional) | 18 Dec, evening | GPT-6.2 / Medium | Only if P1–P7 are green: local history, retry/comparison, clear local storage limitations | feat: add local practice history |
 | P9 — Reliability and release | 19 Dec, morning | GPT-6.2 / High | Failure cases, prompt injection, budget controls, test/build; public smoke test after owner-authorized deploy | fix: harden arena demo and release checks |
 | P10 — Final docs and handoff | 19 Dec, before freeze | GPT-6.2 / Medium | README matches actual setup, deployment and remaining limitations; links verified by human | docs: finalize prototype setup and demo guide |
+
+**Frontend skill sequencing (no backend migration):** In P1, read the installed skill inventory/manifests and report exact available identifiers. In P1B, use UI UX Pro Max with explicit React/Next.js stack guidance, then try Astryx only as the frontend component layer with a 30-minute compatibility ceiling. Preserve AGENTS.md if Astryx CLI init appends instructions. Use one semantic token system, with a native React/Tailwind fallback if the beta component library causes blockers. Continue P2/P3/P5/P6 using the established design system; P7 explicitly reviews with Hallmark and relevant Emil skills. Use Taste only when a public-facing entry page actually needs art direction. Never turn the full-stack Next.js application into a static export to satisfy a frontend skill. Do not change backend route handlers, AI adapter, provider configuration, API schemas, or session/rubric logic for UI-only tasks. The claude-cowork marketplace has no assumed functionality until the actual local contents are identified.
 
 P4 must not guess provider credentials/model IDs. Choose an accessible provider as a human decision before live API smoke testing. If there is insufficient time or provider access, continue proving the flow with conspicuously labeled mock mode, disclose the limitation, and return to live integration before P9. A mock-only release does not satisfy the project's live-AI quality target.
 
@@ -121,6 +124,8 @@ Stop adding new features if core flow, API reliability, build, deployment or evi
 - [ ] Provider spend and public endpoint abuse controls tested; limits have a documented owner.
 - [ ] Actual lint/typecheck/test/build commands run successfully; unrun checks disclosed.
 - [ ] Fresh browser and narrow viewport walkthrough passed; live and mock are clearly labeled.
+- [ ] Frontend uses one documented design system; keyboard focus/contrast/reduced motion verified; Astryx (if adopted) has passed production build and interactive hydration checks.
+- [ ] Frontend skill use has not altered full-stack server runtime, API routes, provider secrets, or rubric/session behavior.
 - [ ] Public prototype opens without team account access, and reviewer can start a new session.
 
 ### Submission
@@ -153,6 +158,8 @@ Out of scope
 
 Implementation constraints
 - API keys server-only; validated boundaries; synthetic/authorized data.
+- For frontend tasks, name the relevant installed skill(s), design-system source,
+  and scope; keep backend contracts intact. No static export or competing themes.
 - Do not stage, commit, push, change branches or deploy.
 
 Acceptance criteria
@@ -178,10 +185,16 @@ P1 — Scaffold HUSTLY SHADOW-ARENA
 
 Read AGENTS.md, README.md and WORKFLOW.md. Inspect the repository and git status
 before touching files. Implement only the initial application foundation on
-the proposed Next.js App Router + TypeScript strict + React + Tailwind + npm
+the proposed Next.js App Router + TypeScript strict + React 19+ + Tailwind + npm
 stack, provided there is no existing incompatible implementation. Preserve
 all human-written files. Use the currently supported compatible versions
 available to you and record the chosen Node requirement and dependencies.
+Inspect the actual enabled Codex UI skill identifiers and report availability of
+Astryx, UI UX Pro Max, Taste Skill, Hallmark, Emil Kowalski skills and the
+claude-cowork marketplace contents when visible. Do not install/update skills,
+copy plugin caches, or run Astryx init during this scaffold; the component
+library compatibility decision is reserved for P1B. Keep server API runtime
+supported by Next.js; no static export.
 
 Requirements:
 1. Bring up a minimal working responsive application shell with the product
@@ -216,7 +229,62 @@ Do NOT run git add, git commit, git push, branch changes, history changes or
 deployment. The human owner alone performs these steps.
 ```
 
-## 10. Judging alignment
+## 10. Codex prompt — P1B (after accepted P1)
+
+**Model:** GPT-6.2 (or the coding-capable equivalent in the picker).  
+**Reasoning:** Medium.  
+**Commit (human only):** `feat: establish arena design system and ui foundation`
+
+```text
+P1B — Frontend foundation; preserve backend architecture.
+
+Read AGENTS.md, README.md and WORKFLOW.md. Start from accepted P1.
+Inspect enabled local skills and read the applicable installed instructions.
+Use UI UX Pro Max (actual installed name) with React/Next.js and Tailwind
+guidance to define a cohesive product-first design system for student contest
+rehearsal. Record the chosen colors, typography, spacing, semantic tokens,
+interaction states and responsive/accessibility constraints in one agreed
+design-system document plus app CSS. Keep the existing application shell working.
+
+Consider Astryx as the preferred UI component system, not a backend dependency.
+Verify exact installed documentation, React 19+ peer compatibility and the
+official Next.js prebuilt CSS/provider approach. Test one accessible interactive
+component (e.g. dialogue or selector) on the running app. Check keyboard focus,
+responsive rendering, hydration and production build. Do not introduce a
+second component system. Limit the spike to 30 minutes; if the library blocks
+the app, discard only your own experimental changes safely and use accessible
+React + Tailwind primitives. Explain the resulting component choice.
+
+If Astryx init writes AGENTS.md, preserve the human-owned instructions; inspect
+its diff before retaining any additions. Do not introduce compiler plugins or
+machine-wide installations without approval. Do not copy local plugin caches.
+
+Taste, Hallmark and Emil's relevant skills are optional targeted review aids,
+not independent sources of competing design systems. Save major polish for P7.
+Do not use an unknown claude-cowork capability based on marketplace name.
+
+Preserve Next.js server runtime, routes, API contracts, data schemas, AI provider
+configuration, secrets and session behavior. Never configure static export,
+move server code to clients, or make any paid AI calls. No new product features,
+backend refactors or deployment.
+
+Acceptance:
+- One documented design system with shared semantic tokens.
+- Working original, responsive app shell, keyboard accessibility and focus.
+- Astryx successfully integrated and verified, OR explicit React/Tailwind
+  fallback with a documented compatibility blocker.
+- Lint, typecheck, tests and production build pass; browser check confirms no
+  hydration/interaction errors. Existing P1 checks remain passing.
+- Scope is frontend-only; AGENTS and human Git rules preserved.
+
+Report exact skills available/used, component-library choice, changed files,
+actual checks/results, missing checks and blockers.
+Suggested human commit: feat: establish arena design system and ui foundation
+
+Do not stage, commit, push, change branches or deploy.
+```
+
+## 11. Judging alignment
 
 | Booklet criterion | Weight | Evidence to produce |
 | --- | ---: | --- |

@@ -45,7 +45,7 @@ Defer real BTC Portal, accounts, payment, production SSO, team matchmaking, live
 
 If the repository is empty, use this lean baseline unless the human owner explicitly changes it:
 
-- Next.js App Router, TypeScript (strict), React, Tailwind CSS, npm and a committed lockfile.
+- Next.js App Router, TypeScript (strict), React 19+ compatible with the selected Next.js release, Tailwind CSS, npm and a committed lockfile. Prefer Astryx as the component-library candidate only after the frontend compatibility gate in §4.1; retain accessible native/React + Tailwind components if that gate fails.
 - A single deployable web application with server-side API routes; Node-compatible deployment runtime. No separate backend service.
 - Schema validation at input and LLM output boundaries (e.g. Zod).
 - Server-owned typed challenge fixtures. Use synthetic content and source labels by default. Only use licensed/public material after verifying its permissible use.
@@ -64,6 +64,42 @@ Suggested folders (adapt to the existing repo; do not create empty architecture 
     docs/                     # decisions, evidence notes, demo instructions
 
 If a repository already exists, inspect its actual architecture first. Preserve working conventions. Never replace a working stack just to match this proposal.
+
+### 4.1. Frontend skills and design-system policy
+
+The owner has added marketplaces/plugins named Astryx, claude-cowork, emilkowalski, hallmark, Taste Skill, and UI UX Pro Max on their Codex machine. This is a local development-tool inventory, not a production dependency list. Marketplace names alone do not establish active skill names, versions, installed sub-skills or permissions.
+
+Before frontend work, inspect the actual available skills in the active Codex session and the relevant installed SKILL.md/README when accessible. Record exact identifiers and missing capabilities. Never assume a Windows cache path works elsewhere, copy plugin caches into the repo, reinstall/update plugins automatically, or invent invocation syntax. If a skill is unavailable, continue with equivalent project rules and disclose it. The claude-cowork marketplace's active contents are unverified: discover them before use, and do not treat it as a UI dependency.
+
+Use one coordinated design system, rather than applying every aesthetic skill to every screen:
+
+| Skill / plugin | Assigned role |
+| --- | --- |
+| UI UX Pro Max | Primary product UI/UX planning: use its React/Next.js stack guidance to establish a shared design-system document, semantic tokens, component states, visual hierarchy, responsive and accessibility requirements. |
+| Astryx | Preferred candidate UI component system (React 19+, typed React components, shipped CSS). Verify actual installed skill, current upstream Next.js setup and package compatibility. In P1B, test a representative interactive component, theme styling, browser hydration, keyboard focus, lint/typecheck/build. Only adopt if compatible with the existing stack and stable within the bounded task; otherwise keep native/React + Tailwind. Do not introduce a second component system (e.g. shadcn) by default. |
+| Taste Skill / design-taste-frontend (if installed) | Targeted art direction and visual craft on a public-facing Arena entry page if useful. Do not apply marketing-page layout rules to workflow-heavy challenge, sprint, War Room or verdict screens. |
+| Hallmark | Explicit visual audit/refinement, including generic AI-looking patterns, visual hierarchy, contrast, focus, mobile and reduced motion. Audit against the existing project system, not an automatic redesign or theme change. |
+| emilkowalski | Targeted interaction and motion review or implementation for dialogues, timer states, transitions and feedback. Use the actual available sub-skills; prefer CSS/native motion where sufficient. |
+| claude-cowork | Unverified local marketplace. Use only identified relevant capabilities with permission; no assumed frontend role. |
+
+Frontend decision gate (P1B, before building the main screens):
+
+- Establish a coherent product-first visual direction: focused rehearsal workspace, clear challenge/judge identities and an evidence-oriented scorecard. Avoid generic template UI and excessive neon/game-like decoration. Use UI UX Pro Max as the primary planning skill; document decisions in docs/design-system.md or the actual skill's agreed design-system document, and implement a single shared semantic token layer. No competing themes.
+- If adopting Astryx, follow its current documented Next.js prebuilt CSS/provider path and verify React peer requirements. Use its accessible primitives and Tailwind for layout/custom styles; avoid adding StyleX compiler/build tooling unless demonstrably needed and approved. Astryx is a beta dependency, so limit the spike to 30 minutes; then either keep the verified setup or revert only its own experimental changes safely and use accessible React + Tailwind.
+- The Astryx CLI init may write agent instructions. Inspect and preserve this AGENTS.md, do not permit automatic rules to overwrite, weaken or contradict the human-owned Git policy or product requirements. Review the resulting diff before retaining any additions.
+- UI-only changes MUST preserve backend routes, server runtime, API provider adapter, secrets, schema contracts, rubric scoring, and session behavior. A frontend skill's static-export recipe MUST NOT change this full-stack Next.js app to output: "export", strip server API routes or move AI secrets/calls to the browser. Use the running dev/production server for browser checks.
+- Do not enable a skill's paid requests, external sharing, autonomous delegation, or software installation beyond the authorized task. Prefer existing installed tools; report unmet prerequisites instead of modifying machine-wide settings.
+- Skills guide development; they are not required runtime services for the eventual public prototype. Commit only required app dependencies, agreed design-system documentation and project code, never skill marketplaces or user cache data.
+- Implement working UI, loading/error/retry states and keyboard navigation first. Animations support comprehension, not visual spectacle. Respect prefers-reduced-motion, avoid unnecessary animation dependencies, and retain contrast/focus.
+- P7 uses Hallmark for a scoped visual audit, and Emil's relevant motion skills where available. Taste is optional and only for public-facing entry/marketing art direction; never let a second skill overwrite the approved design system.
+
+Upstream references for the public plugin families (the locally installed versions still need to be checked):
+
+- https://github.com/meta/astryx (including packages/core documentation)
+- https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+- https://github.com/Leonxlnx/taste-skill
+- https://github.com/nutlope/hallmark
+- https://github.com/emilkowalski/skills
 
 ## 5. AI architecture and quality rules
 
@@ -99,7 +135,7 @@ If a repository already exists, inspect its actual architecture first. Preserve 
 
 ## 6. Engineering rules
 
-- Read this file, README, applicable nested AGENTS.md files, and the existing code before editing.
+- Read this file, README, WORKFLOW.md, applicable nested AGENTS.md files, and the existing code before editing. On UI tasks also read the agreed design-system document and the applicable installed skill instructions.
 - Begin with read-only repository inspection: git status --short, existing files, package scripts, relevant tests and current diff. Respect existing user changes.
 - Implement only the active task; prefer small changes that can be reviewed and committed independently.
 - Keep types, validation and domain logic separate from rendering and provider transport where useful. Prefer clear simple code over speculative abstractions.
