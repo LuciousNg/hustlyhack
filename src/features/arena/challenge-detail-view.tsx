@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { BreadcrumbItem, Breadcrumbs } from "@astryxdesign/core/Breadcrumbs";
-import { Badge, Button, Card, Dialog } from "@/components/ui";
+import { Badge, Button, Card } from "@/components/ui";
 import {
   getProvenanceMeta,
   getRubricStatusMeta,
@@ -16,8 +15,6 @@ export interface ChallengeDetailViewProps {
 }
 
 export function ChallengeDetailView({ challenge }: ChallengeDetailViewProps) {
-  const [isSprintNoticeOpen, setIsSprintNoticeOpen] = useState(false);
-
   const provenance = getProvenanceMeta(challenge.provenance);
   const rubricStatus = getRubricStatusMeta(challenge.rubricStatus);
   const totalWeight = getRubricTotalWeight(challenge.rubric);
@@ -64,7 +61,7 @@ export function ChallengeDetailView({ challenge }: ChallengeDetailViewProps) {
             label="Start Solo Sprint"
             variant="primary"
             size="lg"
-            onClick={() => setIsSprintNoticeOpen(true)}
+            href={`/arena/${challenge.id}/sprint`}
           />
           <Link
             href="/arena"
@@ -162,34 +159,6 @@ export function ChallengeDetailView({ challenge }: ChallengeDetailViewProps) {
           </table>
         </div>
       </Card>
-
-      <Dialog
-        isOpen={isSprintNoticeOpen}
-        onOpenChange={setIsSprintNoticeOpen}
-        title="Solo Sprint starts in the next phase"
-        subtitle={challenge.title}
-      >
-        <div className="space-y-4 text-sm leading-relaxed text-[var(--arena-text-secondary)]">
-          <p>
-            The timed Solo Sprint workspace (countdown timer, editable draft response, and
-            submission handoff to the AI War Room) is not active in this catalog milestone yet.
-          </p>
-          <p>
-            Planned sprint duration for this challenge:{" "}
-            <strong className="tabular-nums text-[var(--arena-text-primary)]">
-              {challenge.durationMinutes} minutes
-            </strong>
-            .
-          </p>
-          <div className="flex justify-end pt-2">
-            <Button
-              label="Close"
-              variant="secondary"
-              onClick={() => setIsSprintNoticeOpen(false)}
-            />
-          </div>
-        </div>
-      </Dialog>
     </article>
   );
 }

@@ -77,6 +77,7 @@ test("ChallengeDetailView renders brief, constraints, weighted rubric, and Start
   assert.match(html, /Reference Rubric/);
   assert.match(html, /100%/);
   assert.match(html, /Start Solo Sprint/);
+  assert.ok(html.includes('href="/arena/campus-meal-rescue/sprint"'));
 });
 
 test("ChallengeNotFound renders an accessible not-found state with link back to /arena", () => {

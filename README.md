@@ -6,7 +6,13 @@
 
 HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
 
-**Status:** P1 application scaffold. The home (`/`) and Arena entry (`/arena`) pages provide working navigation and an honest empty state. Challenge catalog, sprint, War Room, AI integration and verdict features remain planned. No deployment or live AI is implemented.
+**Status** — P3-FE includes the practice catalog, challenge details and Solo Sprint. War Room entry ends at a local submission preview. AI questions, scoring and deployment remain pending.
+
+### Try Solo Sprint
+
+Open `/arena`, select a challenge and choose **Start Solo Sprint**. The workspace at `/arena/[challengeId]/sprint` lets you consult the brief and rubric, start or pause the countdown, and edit a response. The timer runs across reloads until paused or expired. At zero you can keep editing. Entry requires nonblank text and allows up to 6,000 characters pending backend validation rules.
+
+Each challenge stores its current draft and timer in this browser’s localStorage. Reloading returns to editing. Use public or fictional material only. Anyone with access to the browser profile may read the draft, and clearing site data removes it. If saving fails, copy the response before leaving. Use one tab per challenge to avoid overwriting edits.
 
 ## Problem
 
@@ -209,7 +215,7 @@ npm run start
 
 `typecheck` runs `next typegen` before `tsc --noEmit`, so route types are available on a fresh checkout. Run build/type generation sequentially; they share generated files in `.next/`. `start` requires a successful build and uses port 3000 by default; stop the dev server first or pass `-- --port 3001`.
 
-`npm test` uses Node's real test runner with `tsx` to render the synchronous shell components through React DOM Server. Three smoke tests check route links, accessible navigation and truthful empty/scaffold states. These are component smoke checks, not an end-to-end browser suite or proof of AI inference. Future provider tests must use mocks by default; live smoke tests require synthetic inputs and controlled cost.
+`npm test` uses Node’s test runner with `tsx` for component rendering, catalog checks, session transitions, timer behavior, draft validation and recovery. Browser checks run separately. Future provider tests must use mocks by default.
 
 Manual check: open `/`, follow **Open Arena**, verify the empty state, follow **Return home**, and repeat through header links. Tab from the top to verify **Skip to content** and visible link focus. Check a narrow viewport for wrapping and overflow. Public deployment and provider spend controls remain later work.
 
