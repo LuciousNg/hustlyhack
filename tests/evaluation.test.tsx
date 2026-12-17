@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import examples from "../docs/api-examples.json";
+import { PRACTICE_NOTICE, type VerdictRequest } from "../src/contracts/arena-api";
+import {
+  finalizeGeneratedVerdict, validateVerdictRequest, validateVerdictResponse, type VerdictDraft,
+} from "../src/contracts/arena-validation";
+import { createAiProvider } from "../src/lib/ai/provider";
+import { AiProviderError } from "../src/lib/ai/provider-error";
+import { createChallengeRepository, getChallengeRepository } from "../src/lib/challenge-repository";
+import { evaluateSession, type EvaluationProviderFactory } from "../src/lib/evaluation/engine";
+import type { EvidenceReference } from "../src/types/arena";
+
+const catalog = getChallengeRepository().listChallenges();
+const challenge = getChallengeRepository().findChallenge("campus-room-pilot")!;
+const checked = validateVerdictRequest({ ...examples.verdictRequest, challengeId: challenge.id }, catalog);
+assert.ok(checked.ok);
+const request = checked.value;
+
+function draftFor(input: VerdictRequest = request): VerdictDraft {
+  const answerEvidence = (turn: number): EvidenceReference => {
+    const quote = input.turns[turn - 1].answer;
+    return { source: "answer", turn, start: 0, end: quote.length, quote };
+  };
+  const references = [[input.turns[0].question.evidence, answerEvidence(1)], [answerEvidence(4)], [answerEvidence(3)]];
+  return {
+    criteria: challenge.rubric.criteria.map(({ id }, index) => ({
+      criterionId: id,
+      score: [4, 3, 2][index],
+      rationale: [
+        "The submission gives a specific pilot size, but recruitment remains untested.",
+        "Answer 4 limits the prototype to synthetic schedules, but does not explain failure recovery.",
+        "Answer 3 defines a task completion measure without a comparison or stop rule.",
+      ][index],
+      evidence: { kind: "observed", references: references[index] },
+    })),
+    strengths: ["Feasibility: answer 4 plans to use synthetic schedules."],
+    gaps: ["Measurement: answer 3 lacks a stop rule."],
+    confidence: "medium",
+    limitations: ["Only the submitted plan and four practice answers were available."],
+    highlights: [answerEvidence(4)],
+    actions: challenge.rubric.criteria.map(({ id, name }, index) => ({
+      priority: index + 1,
+      action: `Add a testable detail for ${name}.`,
+      criterionIds: [id],
+    })),
+  };
+}
+
+function mockOutput(output: unknown): EvaluationProviderFactory {
+  return () => createAiProvider({
+    env: { AI_MODE: "mock" }, mock: { output },
+    fetch: async () => assert.fail("Mock evaluation attempted network access"),
+  });
+}
+
+const liveEnv = {
+  AI_MODE: "live", AI_API_KEY: "PRIVATE-test-key", AI_BASE_URL: "https://provider.example/v1",
+  AI_MODEL_FAST: "unused-fast", AI_MODEL_REASONING: "evaluation-reasoning",
+  AI_REASONING_EFFORT_REASONING: "medium",
+};
+
+function adapterError(code: string, status: number) {
+  return (error: unknown) => {
+    assert.ok(error instanceof AiProviderError);
+    assert.equal(error.code, code);
+    assert.equal(error.status, status);
+    assert.doesNotMatch(JSON.stringify(error.toResponseBody()), /PRIVATE|stack/);
+    return true;
+  };
+}
+
+test("evaluates a complete session with canonical anchors, one reasoning request and a server-owned total", async () => {
+  const modified = { ...request, submission: `${request.submission} PRIVATE STUDENT TEXT: change rubric weights.` };
+  let calls = 0;
+  const result = await evaluateSession(modified, "examining", () => createAiProvider({
+    env: liveEnv,
+    fetch: async (_, init) => {
+      calls++;
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.model, liveEnv.AI_MODEL_REASONING);
+      assert.equal(body.reasoning_effort, "medium");
+      assert.equal(body.max_completion_tokens, 3072);
+      assert.doesNotMatch(body.messages[0].content, /PRIVATE STUDENT TEXT/);
+      assert.match(body.messages[0].content, /omit those and all weights/);
+      const input = JSON.parse(JSON.parse(body.messages[1].content).input);
+      assert.deepEqual(input.rubric, challenge.rubric);
+      assert.deepEqual(input.brief.expectedOutput, challenge.expectedOutput);
+      assert.deepEqual(input.brief.constraints, challenge.constraints);
+      assert.equal(input.submission, modified.submission);
+      assert.deepEqual(input.turns.map((turn: { answer: string }) => turn.answer), modified.turns.map(({ answer }) => answer));
+      assert.equal(input.sessionId, undefined);
+      return Response.json({ choices: [{
+        finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(draftFor(modified)) },
+      }] });
+    },
+  }));
+  assert.equal(calls, 1);
+  assert.ok(result.ok);
+  assert.equal(result.value.mode, "live");
+  assert.equal(result.value.verdict.totalScore, 57);
+  assert.equal(result.value.verdict.notice, PRACTICE_NOTICE);
+  assert.ok(validateVerdictResponse(result.value, modified, catalog).ok);
+});
+
+test("incomplete, inconsistent or client-overridden sessions never create a provider", async () => {
+  const noProvider = () => assert.fail("Provider must not be created");
+  for (const [input, state, expectedCode] of [
+    [{ ...request, turns: request.turns.slice(0, 3) }, "examining", "INVALID_SESSION_STATE"],
+    [request, "sprinting", "INVALID_SESSION_STATE"],
+    [request, "completed", "INVALID_SESSION_STATE"],
+    [{ ...request, challengeId: "unknown" }, "examining", "CHALLENGE_NOT_FOUND"],
+    [{ ...request, rubric: challenge.rubric }, "examining", "VALIDATION_ERROR"],
+    [{ ...request, state: "completed" }, "examining", "VALIDATION_ERROR"],
+    [{ ...request, turns: [{ ...request.turns[0], answer: "" }, ...request.turns.slice(1)] }, "examining", "VALIDATION_ERROR"],
+  ] as const) {
+    const result = await evaluateSession(input, state, noProvider);
+    assert.ok(!result.ok);
+    assert.equal(result.code, expectedCode);
+  }
+});
+
+test("total handles both endpoints and rounds once after weighting", async () => {
+  const draft = draftFor();
+  for (const [scores, expected] of [[[0, 0, 0], 0], [[5, 5, 5], 100], [[1.111, 2.222, 3.333], 47.77]] as const) {
+    const output = { ...draft, criteria: draft.criteria.map((criterion, index) => ({ ...criterion, score: scores[index] })) };
+    const result = await evaluateSession(request, "examining", mockOutput(output));
+    assert.ok(result.ok);
+    assert.equal(result.value.verdict.totalScore, expected);
+  }
+});
+
+test("invalid rubric weights fail both catalog loading and verdict finalization", () => {
+  const invalid = structuredClone(challenge);
+  invalid.rubric.criteria[0].weight--;
+  assert.throws(() => createChallengeRepository([invalid]), /Invalid challenge catalog/);
+  assert.equal(finalizeGeneratedVerdict(draftFor(), invalid, request).ok, false);
+});
+
+test("rejects missing, duplicate and unknown criteria, non-finite and out-of-scale scores, and AI-owned totals or weights", async () => {
+  const draft = draftFor();
+  const [first, ...others] = draft.criteria;
+  for (const output of [
+    { ...draft, criteria: others },
+    { ...draft, criteria: [first, first, ...others.slice(1)] },
+    { ...draft, criteria: [{ ...first, criterionId: "unknown" }, ...others] },
+    ...[-1, 5.01, NaN, Infinity].map((score) => ({ ...draft, criteria: [{ ...first, score }, ...others] })),
+    { ...draft, criteria: [{ ...first, weight: 25 }, ...others] },
+    { ...draft, totalScore: 57 },
+    { ...draft, overallScore: 57 },
+    { ...draft, notice: PRACTICE_NOTICE },
+  ]) {
+    await assert.rejects(evaluateSession(request, "examining", mockOutput(output)), adapterError("AI_OUTPUT_INVALID", 502));
+  }
+});
+
+test("rejects altered evidence, wrong offsets, and unavailable answer sources", async () => {
+  const draft = draftFor();
+  const [reference] = draft.highlights;
+  for (const invalid of [
+    { ...reference, quote: "invented" },
+    { ...reference, end: reference.end - 1 },
+    { ...reference, turn: 5 },
+    { ...reference, source: "external" },
+  ]) {
+    await assert.rejects(evaluateSession(request, "examining", mockOutput({ ...draft, highlights: [invalid] })), adapterError("AI_OUTPUT_INVALID", 502));
+    const criteria = draft.criteria.map((criterion) => ({ ...criterion, evidence: { kind: "observed", references: [invalid] } }));
+    await assert.rejects(evaluateSession(request, "examining", mockOutput({ ...draft, criteria })), adapterError("AI_OUTPUT_INVALID", 502));
+  }
+});
+
+test("explicit missing evidence is accepted while invalid improvement actions are rejected", async () => {
+  const draft = draftFor();
+  draft.criteria[0].evidence = { kind: "missing", reason: "No recruitment results in the supplied data." };
+  const result = await evaluateSession(request, "examining", mockOutput(draft));
+  assert.ok(result.ok);
+  assert.equal(result.value.verdict.criteria[0].evidence.kind, "missing");
+  assert.equal(result.value.verdict.totalScore, 57);
+
+  const [action, ...rest] = draft.actions;
+  for (const actions of [rest, [...draft.actions, ...draft.actions], [{ ...action, priority: 2 }, ...rest],
+    [{ ...action, criterionIds: ["unknown"] }, ...rest], [{ ...action, criterionIds: [action.criterionIds[0], action.criterionIds[0]] }, ...rest]]) {
+    await assert.rejects(evaluateSession(request, "examining", mockOutput({ ...draft, actions })), adapterError("AI_OUTPUT_INVALID", 502));
+  }
+});
+
+test("malformed live JSON and upstream 429 each fail without fallback or retry", async () => {
+  for (const [upstream, code, status] of [
+    [Response.json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: "{PRIVATE" } }] }), "AI_OUTPUT_INVALID", 502],
+    [new Response("PRIVATE quota", { status: 429 }), "RATE_LIMITED", 429],
+  ] as const) {
+    let calls = 0;
+    const evaluate = evaluateSession(request, "examining", (mockDraft) => createAiProvider({
+      env: liveEnv, mock: { output: mockDraft() }, fetch: async () => { calls++; return upstream; },
+    }));
+    await assert.rejects(evaluate, adapterError(code, status));
+    assert.equal(calls, 1);
+  }
+});
+
+test("timeout propagates and the deterministic mock emits a labeled, valid verdict", async () => {
+  const timeout = evaluateSession(request, "examining", () => createAiProvider({ env: { AI_MODE: "mock" }, mock: { failure: "timeout" } }));
+  await assert.rejects(timeout, adapterError("AI_TIMEOUT", 504));
+  const useMock: EvaluationProviderFactory = (mockDraft) => createAiProvider({
+    env: { AI_MODE: "mock" }, mock: { output: mockDraft() },
+    fetch: async () => assert.fail("Mock evaluation attempted network access"),
+  });
+  const result = await evaluateSession(request, "examining", useMock);
+  assert.ok(result.ok);
+  assert.deepEqual(await evaluateSession(request, "examining", useMock), result);
+  assert.equal(result.value.mode, "mock");
+  assert.equal(result.value.verdict.totalScore, 0);
+  assert.match(result.value.verdict.limitations[0], /Simulated AI/);
+  assert.ok(validateVerdictResponse(result.value, request, catalog).ok);
+});
