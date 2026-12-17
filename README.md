@@ -128,9 +128,11 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   └── .gitkeep
 │   ├── lib/
 │   │   ├── ai/
+│   │   │   ├── anthropic.ts
 │   │   │   ├── index.ts
 │   │   │   ├── provider.ts
-│   │   │   └── provider-error.ts
+│   │   │   ├── provider-error.ts
+│   │   │   └── provider-response.ts
 │   │   ├── challenge-repository.ts
 │   │   ├── evaluation/
 │   │   │   ├── engine.ts
@@ -150,6 +152,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   └── .gitkeep
 ├── tests/
 │   ├── ai-provider.test.tsx
+│   ├── anthropic-provider.test.tsx
 │   ├── arena-contracts.test.tsx
 │   ├── arena-protection.test.tsx
 │   ├── challenges.test.tsx
@@ -234,15 +237,16 @@ On Windows PowerShell, replace the copy command with `Copy-Item .env.example .en
 
 | Variable | Purpose |
 | --- | --- |
+| AI_MODE | Explicit `live` or `mock`. The example selects `mock` |
+| AI_PROVIDER | `openai-compatible` (default when omitted) or `anthropic` in live mode |
 | AI_API_KEY | Server-only provider credential; never use a NEXT_PUBLIC_ prefix |
-| AI_BASE_URL | Required in live mode. Trusted HTTPS API base including any version prefix. The adapter appends `/chat/completions` |
+| AI_BASE_URL | Required in live mode. Use the compatible HTTPS base before `/chat/completions`, or `https://api.anthropic.com` for native Messages |
 | AI_MODEL_FAST | Provider's valid economical/fast model ID |
 | AI_MODEL_REASONING | Provider's valid evaluation/deep reasoning model ID; can match fast model |
-| AI_REASONING_EFFORT_FAST | Optional Chat Completions effort for FAST. Recommended starting point for Gemini 3.8 Flash: `low` |
-| AI_REASONING_EFFORT_REASONING | Optional effort for REASONING. Recommended starting point for Gemini 3.8 Flash: `medium` |
-| AI_MODE | Explicit `live` or `mock`. The example selects `mock` |
+| AI_REASONING_EFFORT_FAST | Optional FAST effort. Both documented profiles use `low` |
+| AI_REASONING_EFFORT_REASONING | Optional REASONING effort. Both documented profiles use `medium` |
 
-Model IDs and endpoint must be verified with the provider. Do not put actual credentials in this README, .env.example, Git, frontend code or screenshots.
+Use the [AI provider configuration guide](./docs/ai-provider.md) for the Gemini profile and the native Anthropic profile with `claude-haiku-5-5` for FAST and `claude-sonnet-5-5` for REASONING. Real credentials belong in the local server environment.
 
 With the dev server running, request `/api/challenges` and `/api/challenges/campus-room-pilot` to inspect the catalog and the 35-minute Campus Room Booking Pilot brief. Both routes return the complete challenge, including the simulation rubric and provenance. The catalog uses local fixtures and needs no credentials.
 
