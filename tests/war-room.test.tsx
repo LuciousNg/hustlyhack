@@ -7,6 +7,7 @@ import { evidenceDraft, type QuestionDraft } from "../src/lib/ai/evidence-resolu
 import { createAiProvider } from "../src/lib/ai/provider";
 import { getChallengeRepository } from "../src/lib/challenge-repository";
 import type { QuestionProviderFactory } from "../src/lib/war-room/engine";
+import { buildQuestionPrompt } from "../src/lib/war-room/prompt";
 import type { JudgeQuestion } from "../src/types/arena";
 
 const endpoint = "http://localhost/api/arena/question";
@@ -47,6 +48,32 @@ async function failure(response: Response, status: number, code: string) {
 
 const addAnswer = (input: QuestionRequest, question: JudgeQuestion, answer: string): QuestionRequest => ({
   ...input, turns: [...input.turns, { question, answer }],
+});
+
+test("each War Room prompt gives its persona a distinct objective and uses previous topics without a classifier", async () => {
+  let request = initial;
+  const challenge = catalog.find(({ id }) => id === initial.challengeId)!;
+  const objectives = [
+    /target users, expected value or resource feasibility/,
+    /unsupported claim in answer 1.*advances question 1/,
+    /risk, data gap, metric, assumption or alternative the first two questions left underexplored/,
+    /concrete implementation choice suited to the challenge.*edge case, data, testing or failure recovery/,
+  ];
+  for (const [index, objective] of objectives.entries()) {
+    const { systemInstructions, input } = buildQuestionPrompt(challenge, request);
+    assert.match(systemInstructions, new RegExp(`Practice judge ${TURN_PERSONAS[index]}`));
+    assert.match(systemInstructions, objective);
+    if (index > 0) {
+      assert.match(systemInstructions, /Review topics in previousTurns.*Avoid rephrasing.*new line of inquiry/);
+      assert.match(systemInstructions, new RegExp(`evidence.turn=followUpToTurn=${index}`));
+    }
+    if (index === 3) assert.match(systemInstructions, /Revisit time or staffing only for a new technical consequence/);
+    assert.deepEqual(JSON.parse(input).previousTurns, request.turns.map(({ question, answer }) => ({ question: question.question, answer })));
+    if (index < 3) {
+      const { question } = await success(await handleQuestion(post(request), useMock), request);
+      request = addAnswer(request, question, `Synthetic answer ${index + 1} states a different assumption.`);
+    }
+  }
 });
 
 test("first mock question is deterministic and grounded in the submitted text", async () => {

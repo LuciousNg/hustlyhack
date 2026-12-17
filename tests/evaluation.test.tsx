@@ -103,6 +103,59 @@ test("evaluates a complete session with canonical anchors, one reasoning request
   assert.ok(validateVerdictResponse(result.value, modified, catalog).ok);
 });
 
+test("verdict prompt asks for partial evidence across the full transcript and accepts a later clarification in one call", async () => {
+  const metric = "Track conflicts per 100 bookings.";
+  const cutoff = "Pause intake if five conflicts remain unresolved.";
+  const snapshot = {
+    ...request,
+    submission: `${request.submission} ${metric}`,
+    turns: request.turns.map((entry, index) => index === 3 ? { ...entry, answer: `${entry.answer} ${cutoff}` } : entry),
+  };
+  const draft = draftFor(snapshot);
+  const references: EvidenceDraft[] = [
+    { source: "submission", quote: metric },
+    { source: "answer", turn: 4, quote: cutoff },
+  ];
+  draft.criteria[2] = {
+    ...draft.criteria[2],
+    rationale: "The proposal names a conflict metric and the fourth answer proposes a pause threshold. A measured baseline and success target are still missing.",
+    evidence: { kind: "observed", references },
+  };
+  let calls = 0;
+  const outcome = await evaluateSession(snapshot, "examining", () => createAiProvider({
+    env: liveEnv,
+    fetch: async (_, init) => {
+      calls++;
+      const { messages } = JSON.parse(String(init?.body));
+      const instructions = messages[0].content;
+      assert.match(instructions, /each criterion independently.*description and score anchors.*submission and every answer, including late clarifications/);
+      assert.match(instructions, /absent, partial, contradictory or unverified, and sufficient support/);
+      assert.match(instructions, /named metric, proposed thresholds and actual measurements/);
+      assert.match(instructions, /rationale explaining what supports the chosen anchor and what is still missing/);
+      assert.match(instructions, /observed.*including partial.*missing.*only if no relevant evidence exists/);
+      assert.match(instructions, /verifiedReferences are hints; look beyond them/);
+      assert.match(instructions, /actions addressing actual gaps/);
+      const input = JSON.parse(JSON.parse(messages[1].content).input);
+      assert.deepEqual(input.rubric, challenge.rubric);
+      assert.equal(input.submission, snapshot.submission);
+      assert.deepEqual(input.turns, snapshot.turns.map(({ question, answer }) => ({
+        turn: question.turn, persona: question.persona, question: question.question, answer,
+      })));
+      assert.ok(input.verifiedReferences.every((reference: EvidenceDraft) => reference.quote !== cutoff));
+      return Response.json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(draft) } }] });
+    },
+  }));
+  assert.equal(calls, 1);
+  assert.ok(outcome.ok && validateVerdictResponse(outcome.value, snapshot, catalog).ok);
+  assert.equal(outcome.value.verdict.totalScore, 57);
+  const { evidence } = outcome.value.verdict.criteria[2];
+  assert.ok(evidence.kind === "observed");
+  assert.deepEqual(evidence.references.map(evidenceDraft), references);
+  const [proposal, clarification] = evidence.references;
+  assert.equal(snapshot.submission.slice(proposal.start, proposal.end), metric);
+  assert.equal(snapshot.turns[3].answer.slice(clarification.start, clarification.end), cutoff);
+});
+
 test("incomplete, inconsistent or client-overridden sessions never create a provider", async () => {
   const noProvider = () => assert.fail("Provider must not be created");
   for (const [input, state, expectedCode] of [

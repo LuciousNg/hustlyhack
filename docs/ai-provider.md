@@ -211,6 +211,24 @@ On the same synthetic brief, submission and history, the first-turn system instr
 
 Look for `war_room_question_timing` in server logs. It records status, mode, purpose, prompt byte sizes and duration in milliseconds for request validation (including reading the body and catalog lookup), prompt construction, provider call, structured output validation, and total server time. The provider duration includes adapter and transport work through parsing, with domain validation time subtracted. `null` means the stage was not reached. No timing fields are added to the public response.
 
+### Turn objectives and transcript coverage
+
+Turn 1 probes target users, expected value or resource feasibility. Turn 2 follows a claim, assumption or contradiction in the first answer and asks for a concrete check. Turn 3 uses the latest answer to pursue a risk, metric, data gap or alternative the first two questions left underexplored. Turn 4 probes an implementation decision suited to the challenge, such as an edge case, testing or recovery. It revisits time or staffing only when there is a new technical consequence.
+
+The prompt uses the existing question-and-answer history to identify covered topics. It sends no topic labels or additional provider request. The engine still rejects repeated normalized question text and requires evidence from the latest answer after Turn 1. Topic diversity and follow-up depth are prompt instructions and still require live review.
+
+BE-08.5L replayed the same synthetic submission and answered history from BE-08.5K through both prompt builders. The table measures UTF-8 bytes before the common adapter instructions, JSON wrapping and native schema. The input data size stayed the same in every case.
+
+| Prompt | System before | System after | Input data |
+| --- | ---: | ---: | ---: |
+| Turn 1 | 694 | 669 | 3,428 |
+| Turn 2 | 725 | 798 | 3,817 |
+| Turn 3 | 705 | 792 | 4,139 |
+| Turn 4 | 722 | 878 | 4,509 |
+| Final Verdict | 1,651 | 1,698 | 5,448 |
+
+The stub tests verify the instructions, transcript and rubric in the provider request and validate returned fixtures. BE-08.5L did not measure provider tokens, latency or live output quality.
+
 After live testing is approved, compare the BE-04 baseline `739a5a5` and BE-04.1 in separately prepared local copies on the same machine. Keep the same model IDs, endpoint, deadline and fixed synthetic payloads. Leave effort unset on the baseline. Use `low`/`medium` on the optimized version and restart the server for the new configuration.
 
 Use the [PowerShell War Room walkthrough](./api-contract.md#manual-war-room-smoke-test-in-powershell) with `AI_MODE=live` only for the approved test. Reuse the same synthetic first-question transcript and two contrasting answers across builds so generated first questions do not change the comparison inputs. Time the `Invoke-RestMethod` call with `Measure-Command` for end-to-end latency on both builds. On the optimized server, also note the per-stage timing. Compare successful schema validation, the quoted evidence and whether the follow-ups probe different claims. Record timeouts and invalid outputs alongside successful timings, and stop on `429` or `503` without retry. BE-04.1 has not run this benchmark.
