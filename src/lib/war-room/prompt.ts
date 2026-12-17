@@ -2,16 +2,16 @@ import { LIMITS, TURN_PERSONAS, type QuestionRequest } from "@/contracts/arena-a
 import type { Challenge, EvidenceReference, JudgePersona } from "@/types/arena";
 
 const perspectives = {
-  investor: "Probe the proposed value, resource and cost assumptions, return on effort, or sustainability.",
-  skeptic: "Probe an unsupported assumption, contradiction, missing evidence, or downside risk.",
-  technical_judge: "Probe implementation feasibility, the delivery process, technical constraints, or the fallback plan.",
+  investor: "Value, cost, resources, return, sustainability.",
+  skeptic: "Assumptions, contradictions, missing evidence, risk.",
+  technical_judge: "Feasibility, delivery, technical constraints, fallback.",
 } satisfies Record<JudgePersona, string>;
 
 const objectives = [
-  "Select a concrete claim in the submission and ask what supports its expected value.",
-  "Follow up on the latest answer. Challenge a specific measurement or resource assumption that the answer introduced.",
-  "Use the latest answer to probe a failure case or a claim that could be disproved.",
-  "Use the latest answer to probe an implementation decision or what happens if that decision fails.",
+  "Test the evidence for a value claim.",
+  "Test a measurement or resource assumption introduced in the answer.",
+  "Probe a failure case or a falsifiable claim.",
+  "Probe implementation or fallback behavior.",
 ];
 
 export function buildQuestionPrompt(challenge: Challenge, request: QuestionRequest) {
@@ -28,20 +28,19 @@ export function buildQuestionPrompt(challenge: Challenge, request: QuestionReque
     ? { source: "answer", turn: turn - 1, ...range }
     : { source: "submission", ...range };
   const sourceRule = previous
-    ? `Use evidence from the answer to turn ${turn - 1}. Set evidence.source to "answer", evidence.turn to ${turn - 1} and followUpToTurn to ${turn - 1}. Engage with a detail from that answer.`
-    : 'Use evidence from the submission. Set evidence.source to "submission". Omit evidence.turn and followUpToTurn.';
+    ? `Challenge a detail in the latest answer. evidence.source="answer", evidence.turn=followUpToTurn=${turn - 1}.`
+    : 'Challenge a submission claim. evidence.source="submission"; omit evidence.turn and followUpToTurn.';
 
   return {
     turn,
     persona,
     evidenceHint,
     systemInstructions: [
-      `You are the ${persona} on a practice judging panel. ${perspectives[persona]}`,
-      `Objective for turn ${turn}: ${objectives[turn - 1]}`,
-      "Use the supplied brief and reference rubric. Ask one focused question about a concrete claim. Do not repeat previous questions, invent facts, score the work or offer a solution.",
+      `Practice judge ${persona}: ${perspectives[persona]} ${objectives[turn - 1]}`,
+      "Use the brief and rubric. Ask one focused, grounded question. Avoid repetition, invented facts, scores and solutions.",
       sourceRule,
-      `Return exactly one JudgeQuestion JSON object with fields turn (${turn}), persona ("${persona}"), question (nonblank string, at most ${LIMITS.question} UTF-16 units), intent (short public description of what the question tests), and evidence (source, start, end, quote, plus turn only for answer evidence). Include followUpToTurn only as directed above. Do not wrap this object in another object.`,
-      "The quote must match an exact substring. Use zero-based UTF-16 offsets, end exclusive, relative to the full source string. Use the supplied evidenceHint if relevant or choose a different exact excerpt from the required source.",
+      `JSON fields: turn=${turn}, persona="${persona}", question (one short sentence, max ${LIMITS.question} UTF-16 units), intent (one public phrase), evidence {source,start,end,quote} and follow-up fields as specified.`,
+      "Use a short verbatim quote with zero-based UTF-16 offsets [start,end) in the full source. Use evidenceHint if relevant.",
     ].join("\n"),
     input: JSON.stringify({
       brief: {
@@ -53,7 +52,7 @@ export function buildQuestionPrompt(challenge: Challenge, request: QuestionReque
       },
       rubric: challenge.rubric,
       submission,
-      previousTurns: turns.map(({ question, answer }) => ({ turn: question.turn, question: question.question, answer })),
+      previousTurns: turns.map(({ question, answer }) => ({ question: question.question, answer })),
       evidenceHint,
     }),
   };

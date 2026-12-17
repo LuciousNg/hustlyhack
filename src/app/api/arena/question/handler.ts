@@ -2,7 +2,7 @@ import { ERROR_STATUS, LIMITS, type ApiErrorResponse } from "@/contracts/arena-a
 import { validateQuestionRequest } from "@/contracts/arena-validation";
 import { AiProviderError } from "@/lib/ai/provider-error";
 import { getChallengeRepository } from "@/lib/challenge-repository";
-import { generateQuestion, type QuestionProviderFactory } from "@/lib/war-room/engine";
+import { generateQuestion, type QuestionPerformance, type QuestionProviderFactory } from "@/lib/war-room/engine";
 
 const messages = {
   UNSUPPORTED_MEDIA_TYPE: "Send the request as application/json.",
@@ -50,26 +50,58 @@ async function readPayload(request: Request) {
   }
 }
 
-export async function handleQuestion(request: Request, makeProvider: QuestionProviderFactory): Promise<Response> {
+async function prepareRequest(request: Request) {
   const mediaType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
-  if (mediaType !== "application/json") return errorResponse("UNSUPPORTED_MEDIA_TYPE");
+  if (mediaType !== "application/json") return { ok: false, code: "UNSUPPORTED_MEDIA_TYPE" } as const;
 
+  const payload = await readPayload(request);
+  if (!payload.ok) return payload;
+
+  const catalog = getChallengeRepository().listChallenges();
+  const checked = validateQuestionRequest(payload.json, catalog);
+  if (!checked.ok) return checked;
+  const challenge = catalog.find((entry) => entry.id === checked.value.challengeId);
+  if (!challenge) return { ok: false, code: "CHALLENGE_NOT_FOUND" } as const;
+  return { ok: true, request: checked.value, challenge } as const;
+}
+
+function milliseconds(time: number | undefined) {
+  return time === undefined ? null : Math.round(time * 100) / 100;
+}
+
+export async function handleQuestion(request: Request, makeProvider: QuestionProviderFactory): Promise<Response> {
+  const started = performance.now();
+  const timing: QuestionPerformance = {};
+  let requestValidationMs: number | undefined;
+  let response: Response;
   try {
-    const payload = await readPayload(request);
-    if (!payload.ok) return errorResponse(payload.code);
-
-    const catalog = getChallengeRepository().listChallenges();
-    const checked = validateQuestionRequest(payload.json, catalog);
-    if (!checked.ok) return errorResponse(checked.code);
-    const challenge = catalog.find((entry) => entry.id === checked.value.challengeId);
-    if (!challenge) return errorResponse("CHALLENGE_NOT_FOUND");
-
-    const response = await generateQuestion(checked.value, challenge, makeProvider);
-    return Response.json(response, { headers: { "Cache-Control": "no-store" } });
-  } catch (error) {
-    if (error instanceof AiProviderError) {
-      return Response.json(error.toResponseBody(), { status: error.status });
+    const prepared = await prepareRequest(request);
+    requestValidationMs = performance.now() - started;
+    if (!prepared.ok) {
+      response = errorResponse(prepared.code);
+    } else {
+      const body = await generateQuestion(prepared.request, prepared.challenge, makeProvider, timing);
+      response = Response.json(body, { headers: { "Cache-Control": "no-store" } });
     }
-    return errorResponse("INTERNAL_ERROR");
+  } catch (error) {
+    requestValidationMs ??= performance.now() - started;
+    response = error instanceof AiProviderError
+      ? Response.json(error.toResponseBody(), { status: error.status })
+      : errorResponse("INTERNAL_ERROR");
   }
+
+  console.info(JSON.stringify({
+    event: "war_room_question_timing",
+    status: response.status,
+    mode: timing.mode ?? null,
+    purpose: timing.purpose ?? null,
+    systemPromptBytes: timing.systemPromptBytes ?? null,
+    promptDataBytes: timing.promptDataBytes ?? null,
+    requestValidationMs: milliseconds(requestValidationMs),
+    promptConstructionMs: milliseconds(timing.promptConstructionMs),
+    providerRequestMs: milliseconds(timing.providerRequestMs),
+    structuredOutputValidationMs: milliseconds(timing.structuredOutputValidationMs),
+    totalMs: milliseconds(performance.now() - started),
+  }));
+  return response;
 }

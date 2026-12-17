@@ -71,6 +71,7 @@ test("live transport routes both model purposes and sends untrusted context as J
     const payload = JSON.parse(String(options?.body));
     assert.equal(payload.model, pending.shift());
     assert.equal(payload.max_completion_tokens, 256);
+    assert.equal(Object.hasOwn(payload, "reasoning_effort"), false);
     assert.equal(payload.stream, false);
     assert.equal(payload.n, 1);
     assert.equal(payload.response_format, undefined);
@@ -91,6 +92,30 @@ test("live transport routes both model purposes and sends untrusted context as J
     return validOutput();
   } });
   await same.generate({ ...request, purpose: "reasoning" });
+});
+
+test("optional reasoning effort is selected per purpose even with a shared model", async () => {
+  const shared = { ...env, AI_MODEL_REASONING: env.AI_MODEL_FAST };
+  const sent: (string | undefined)[] = [];
+  const fetchStub: typeof fetch = async (_, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.model, env.AI_MODEL_FAST);
+    for (const key of ["thinking_level", "thinking_budget", "extra_body"]) assert.equal(Object.hasOwn(body, key), false);
+    sent.push(body.reasoning_effort);
+    return validOutput();
+  };
+  const configured = createAiProvider({
+    env: { ...shared, AI_REASONING_EFFORT_FAST: "low", AI_REASONING_EFFORT_REASONING: "medium" },
+    fetch: fetchStub,
+  });
+  await configured.generate(request);
+  await configured.generate({ ...request, purpose: "reasoning" });
+
+  const partial = createAiProvider({ env: { ...shared, AI_REASONING_EFFORT_FAST: "  ", AI_REASONING_EFFORT_REASONING: "medium" }, fetch: fetchStub });
+  await partial.generate(request);
+  await partial.generate({ ...request, purpose: "reasoning" });
+  assert.deepEqual(sent, ["low", "medium", undefined, "medium"]);
+  assert.throws(() => createAiProvider({ env: { ...shared, AI_REASONING_EFFORT_FAST: "unsupported" } }), publicError(503, "AI_UNAVAILABLE"));
 });
 
 test("mock is deterministic, isolated from network and supports fixture validation and errors", async () => {

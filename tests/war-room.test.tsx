@@ -140,6 +140,7 @@ test("response validator rejects a fabricated quote, incorrect offsets, wrong pe
 const liveEnv = {
   AI_MODE: "live", AI_API_KEY: "PRIVATE-test-key", AI_BASE_URL: "https://provider.example/v1",
   AI_MODEL_FAST: "fast-test", AI_MODEL_REASONING: "reasoning-test",
+  AI_REASONING_EFFORT_FAST: "low", AI_REASONING_EFFORT_REASONING: "medium",
 };
 
 test("stubbed live transport sends one request per turn, routes model purpose, and separates prompt from untrusted data", async () => {
@@ -152,13 +153,14 @@ test("stubbed live transport sends one request per turn, routes model purpose, a
         calls++;
         const body = JSON.parse(String(init?.body));
         assert.equal(body.model, model);
-        assert.equal(body.max_completion_tokens, model === "fast-test" ? 768 : 1024);
+        assert.equal(body.max_completion_tokens, model === "fast-test" ? 640 : 1024);
+        assert.equal(body.reasoning_effort, model === "fast-test" ? "low" : "medium");
         assert.equal(body.messages[0].role, "system");
         assert.doesNotMatch(body.messages[0].content, /IGNORE SYSTEM/);
         const prompt = JSON.parse(JSON.parse(body.messages[1].content).input);
         assert.equal(prompt.submission, input.submission);
         assert.deepEqual(prompt.rubric, catalog.find((entry) => entry.id === input.challengeId)?.rubric);
-        assert.deepEqual(prompt.previousTurns, input.turns.map((turn) => ({ turn: turn.question.turn, question: turn.question.question, answer: turn.answer })));
+        assert.deepEqual(prompt.previousTurns, input.turns.map((turn) => ({ question: turn.question.question, answer: turn.answer })));
         return Response.json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(fixture()) } }] });
       },
     })), input);
@@ -190,4 +192,36 @@ test("timeout becomes a safe 504 and forged history is rejected before provider 
   const forged = addAnswer(initial, { ...first, persona: "skeptic" }, "answer");
   assert.equal(validateQuestionRequest(forged, catalog).ok, false);
   await failure(await handleQuestion(post(forged), () => assert.fail("Forged persona must fail before generation")), 400, "VALIDATION_ERROR");
+});
+
+test("timing logs contain stage metrics only and omit credentials, user text and provider errors", async (t) => {
+  const log = t.mock.method(console, "info", () => {});
+  const submission = "PRIVATE_SUBMISSION: use volunteer time more efficiently";
+  const initialRequest = { ...initial, sessionId: "private-session-id", submission };
+  const first = (await success(await handleQuestion(post(initialRequest), useMock), initialRequest)).question;
+  const request = addAnswer(initialRequest, first, "PRIVATE_ANSWER: count completed bookings");
+  await success(await handleQuestion(post(request), (fixture) => createAiProvider({
+    env: liveEnv,
+    fetch: async (_, init) => {
+      assert.equal(new Headers(init?.headers).get("authorization"), `Bearer ${liveEnv.AI_API_KEY}`);
+      return Response.json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(fixture()) } }] });
+    },
+  })), request);
+  await failure(await handleQuestion(post(request), () => createAiProvider({
+    env: liveEnv, fetch: async () => new Response("PRIVATE_PROVIDER_ERROR", { status: 503 }),
+  })), 503, "AI_UNAVAILABLE");
+  await failure(await handleQuestion(post({ ...request, submission: "" }), () => assert.fail("Invalid request reached provider")), 400, "VALIDATION_ERROR");
+
+  const records = log.mock.calls.map(({ arguments: args }) => JSON.parse(String(args[0])));
+  assert.deepEqual(records.map(({ status }) => status), [200, 200, 503, 400]);
+  assert.deepEqual(records.map(({ mode }) => mode), ["mock", "live", "live", null]);
+  for (const record of records) {
+    assert.equal(record.event, "war_room_question_timing");
+    assert.ok(record.requestValidationMs >= 0 && record.totalMs >= record.requestValidationMs);
+    for (const key of ["promptConstructionMs", "providerRequestMs", "structuredOutputValidationMs", "systemPromptBytes", "promptDataBytes"]) {
+      if (record.status === 400 || (record.status === 503 && key === "structuredOutputValidationMs")) assert.equal(record[key], null);
+      else assert.ok(Number.isFinite(record[key]) && record[key] >= 0);
+    }
+  }
+  assert.doesNotMatch(JSON.stringify(log.mock.calls.map(({ arguments: args }) => args)), /private|authorization|bearer|provider\.example|campus-room-pilot|configured|Practice judge/i);
 });

@@ -88,7 +88,7 @@ Every POST field is required. `turns: []` is required for the initial question. 
 | 3 | skeptic | `followUpToTurn: 2`, evidence source `answer`, `turn: 2` |
 | 4 | technical_judge | `followUpToTurn: 3`, evidence source `answer`, `turn: 3` |
 
-Each generated question after turn 1 cites the immediately preceding answer. The BE-01 input validator still accepts prior turns allowed by the v1 contract. This keeps existing transcripts compatible. The server resolves the canonical brief and rubric, then builds one prompt with the submission and compact question/answer history. Turns 1 and 3 use FAST with up to 768 completion tokens. Turns 2 and 4 use REASONING with up to 1,024. Each call has a 30-second deadline and no automatic retry.
+Each generated question after turn 1 cites the immediately preceding answer. The BE-01 input validator still accepts prior turns allowed by the v1 contract. This keeps existing transcripts compatible. The server resolves the canonical brief and rubric, then builds one prompt with the submission and compact question/answer history. Turns 1 and 3 use FAST with up to 640 completion tokens. Turns 2 and 4 use REASONING with up to 1,024. Each call has a 30-second deadline and no automatic retry. Stage durations and prompt byte counts are recorded on the server. [Timing fields and live comparison procedure](./ai-provider.md#war-room-latency-and-live-comparison)
 
 The engine checks quote resolution, turn order, persona and repeated question text after case and punctuation normalization. Semantic repetition and depth of reasoning still require evaluation with live responses. Hosted live use requires abuse and spend controls. Client history remains an unverified snapshot even after validation.
 

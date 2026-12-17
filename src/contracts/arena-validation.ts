@@ -303,14 +303,22 @@ function responseIdentity(data: Record<string, unknown>, request: QuestionReques
   choice(data.mode, ["live", "mock"], "mode", issues);
 }
 
+/** The caller has already validated the request against the canonical catalog. */
+export function validateGeneratedQuestion(input: unknown, request: QuestionRequest): ValidationResult<JudgeQuestion> {
+  const issues: Issues = [];
+  questionShape(input, "question", issues);
+  if (!issues.length) questionContext(input as JudgeQuestion, request.submission, request.turns, "question", issues);
+  return result(input, issues);
+}
+
 export function validateQuestionResponse(input: unknown, request: QuestionRequest, catalog: readonly Challenge[]): ValidationResult<QuestionResponse> {
   const checked = validateQuestionRequest(request, catalog);
   if (!checked.ok) return checked;
   const issues: Issues = [];
   const data = object(input, ["sessionId", "challengeId", "mode", "question"], "response", issues);
   responseIdentity(data, request, issues);
-  questionShape(data.question, "question", issues);
-  if (!issues.length) questionContext(data.question as JudgeQuestion, request.submission, request.turns, "question", issues);
+  const question = validateGeneratedQuestion(data.question, checked.value);
+  if (!question.ok) issues.push(...question.issues);
   return result(input, issues);
 }
 

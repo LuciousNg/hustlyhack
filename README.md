@@ -214,6 +214,8 @@ On Windows PowerShell, replace the copy command with `Copy-Item .env.example .en
 | AI_BASE_URL | Required in live mode. Trusted HTTPS API base including any version prefix. The adapter appends `/chat/completions` |
 | AI_MODEL_FAST | Provider's valid economical/fast model ID |
 | AI_MODEL_REASONING | Provider's valid evaluation/deep reasoning model ID; can match fast model |
+| AI_REASONING_EFFORT_FAST | Optional Chat Completions effort for FAST. Recommended starting point for Gemini 3.8 Flash: `low` |
+| AI_REASONING_EFFORT_REASONING | Optional effort for REASONING. Recommended starting point for Gemini 3.8 Flash: `medium` |
 | AI_MODE | Explicit `live` or `mock`. The example selects `mock` |
 
 Model IDs and endpoint must be verified with the provider. Do not put actual credentials in this README, .env.example, Git, frontend code or screenshots.
