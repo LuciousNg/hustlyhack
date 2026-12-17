@@ -12,7 +12,7 @@ The provider draft uses the verdict fields without `totalScore` and `notice`. Th
 
 Observed references and highlights must match exact slices of the submitted text or an existing answer. Offsets are zero-based UTF-16 and the end is exclusive. Missing evidence uses `{kind: "missing", reason: "..."}`. The engine requires action priorities in order and action references to distinct canonical criteria. Exact reference checks establish that the text exists. Whether a quote supports an inference or justifies a particular score still requires evaluation of the output quality.
 
-The adapter uses REASONING with the configured BE-04.1 effort, a 3,072 completion-token cap and a 30-second deadline. Each eligible evaluation invokes the provider once, with no automatic retry or live-to-mock fallback. The output cap includes any reasoning tokens counted by the provider and may reject truncated JSON. Evaluation size and latency on the real provider still need measurement. Mock mode returns deterministic placeholder scores at the rubric minima with explicit missing evidence and `mode: "mock"`.
+Evaluation uses REASONING with the configured effort and a 3,072-token engine output target. The Anthropic transport adds a thinking allowance. Its deadline is set by `AI_TIMEOUT_REASONING_MS` and defaults to 30 seconds. Each eligible evaluation invokes the provider once. The output cap includes any reasoning tokens counted by the provider, and truncated JSON is rejected. Evaluation size and latency on the real provider still need measurement. Mock mode returns deterministic placeholder scores at the rubric minima with explicit missing evidence and `mode: "mock"`. [Timeout and provider settings](./ai-provider.md#timeout-policy)
 
 ## Example
 

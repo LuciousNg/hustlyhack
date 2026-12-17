@@ -12,6 +12,8 @@ BE-01 defines the shared domain types, validators and API contracts. BE-02 serve
 
 BE-07 adds process-local request limits, bounded AI concurrency and short duplicate suppression to both Arena POST routes. See the [security configuration and public deployment requirements](./docs/security.md).
 
+**Backend readiness:** mock integration is ready. Live AI and public deployment still need verification. Use the handoff for v1 API examples and the deployment guide for environment profiles and release checks. [Frontend handoff](./docs/backend-handoff.md) · [Deployment readiness](./docs/deployment.md)
+
 ## Problem
 
 Students often lack a realistic rehearsal before entering a contest: they may not know how judges interpret the rubric, what assumptions they will be challenged on, or which parts of their work need improvement. At the same time, contest organizers may have reusable briefs, rubrics and learning materials from prior seasons, subject to permission.
@@ -152,6 +154,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   └── .gitkeep
 ├── tests/
 │   ├── ai-provider.test.tsx
+│   ├── ai-timeout.test.tsx
 │   ├── anthropic-provider.test.tsx
 │   ├── arena-contracts.test.tsx
 │   ├── arena-protection.test.tsx
@@ -167,7 +170,9 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
     ├── ai-provider.md
     ├── api-contract.md
     ├── api-examples.json
+    ├── backend-handoff.md
     ├── backend-testing.md
+    ├── deployment.md
     ├── evaluation.md
     ├── HACK@HUSTLY-Booklet.pdf
     ├── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
