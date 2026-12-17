@@ -1,8 +1,11 @@
 import { Buffer } from "node:buffer";
+import { randomUUID } from "node:crypto";
 import { env as processEnv } from "node:process";
 import { LIMITS, type AiMode } from "@/contracts/arena-api";
+import type { ValidationIssue } from "@/contracts/arena-validation";
 import { anthropicTransport, anthropicUsage } from "./anthropic";
 import { geminiTransport, geminiUsage } from "./gemini";
+import { validationDiagnostics, type OutputDiagnostic } from "./output-diagnostics";
 import type { OutputSchema } from "./output-schema";
 import { AiProviderError, type AiFailure } from "./provider-error";
 import { object, parseJson, readResponse } from "./provider-response";
@@ -17,7 +20,9 @@ export interface GenerationRequest<T> {
   maxOutputTokens: number;
   timeoutMs?: number;
   outputSchema?: OutputSchema;
-  validate: (output: unknown) => { ok: true; value: T } | { ok: false };
+  requestId?: string;
+  task?: { kind: "question"; turn: number } | { kind: "verdict" };
+  validate: (output: unknown) => { ok: true; value: T } | { ok: false; issues?: readonly ValidationIssue[] };
 }
 
 export interface GenerationResult<T> {
@@ -129,13 +134,28 @@ export type LiveGeneration = ReturnType<typeof prepare> & {
 };
 
 function checkOutput<T>(request: GenerationRequest<T>, output: unknown): T {
+  let checked: ReturnType<GenerationRequest<T>["validate"]>;
   try {
-    const checked = request.validate(output);
-    if (checked.ok) return checked.value;
+    checked = request.validate(output);
   } catch {
-    // Validator details can contain submitted text or model output.
+    throw new AiProviderError("output", [{
+      stage: "domain_validation", category: "OUTPUT_SCHEMA_MISMATCH", rule: "validator_exception",
+    }]);
   }
-  throw new AiProviderError("output");
+  if (checked.ok) return checked.value;
+  throw new AiProviderError("output", validationDiagnostics(checked.issues));
+}
+
+function requestMetadata(request: GenerationRequest<unknown>) {
+  const requestId = request.requestId && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(request.requestId)
+    ? request.requestId : randomUUID();
+  const task = request.task?.kind;
+  const turn = request.task?.kind === "question" ? request.task.turn : null;
+  return {
+    requestId,
+    task: task === "question" || task === "verdict" ? task : null,
+    turn: turn !== null && Number.isInteger(turn) && turn >= 1 && turn <= 4 ? turn : null,
+  };
 }
 
 function openAiTransport(endpoint: URL, key: string) {
@@ -190,7 +210,17 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
         } catch {
           throw new AiProviderError("output");
         }
-        return { mode: "mock", value: checkOutput(request, snapshot) };
+        try {
+          return { mode: "mock", value: checkOutput(request, snapshot) };
+        } catch (error) {
+          if (error instanceof AiProviderError && error.outputValidation) console.info(JSON.stringify({
+            event: "ai_provider_request",
+            ...requestMetadata(request),
+            provider: "mock", model: null, purpose: prepared.purpose, upstreamStatus: null,
+            errorCode: error.code, outputValidation: error.outputValidation,
+          }));
+          throw error;
+        }
       },
     };
   }
@@ -203,6 +233,7 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
     async generate<T>(request: GenerationRequest<T>) {
       const prepared = prepare(request);
       const { purpose } = prepared;
+      const metadata = requestMetadata(request);
       const timeoutMs = request.timeoutMs ?? timeouts[purpose];
       const model = models[purpose];
       const body = JSON.stringify(transport.encode({
@@ -217,6 +248,8 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
       let upstreamStatus: number | undefined;
       let usage: ReturnType<typeof anthropicUsage> = null;
       let errorCode: AiProviderError["code"] | undefined;
+      let outputValidation: readonly OutputDiagnostic[] | undefined;
+      let outputStep: OutputDiagnostic | undefined;
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const response = await send(transport.endpoint(model), {
@@ -230,16 +263,23 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
         headersReceived = performance.now();
         upstreamStatus = response.status;
         if (!response.ok) throw new AiProviderError(responseFailure(response.status, isAnthropic));
+        outputStep = { stage: "provider_body", category: "PROVIDER_BODY_INVALID", rule: "read_provider_body" };
         const responseBody = await readResponse(response);
         bodyReadMs = performance.now() - headersReceived;
+        outputStep = { stage: "provider_json", category: "JSON_INVALID", rule: "parse_provider_json" };
         const envelope = parseJson(responseBody);
         if (isAnthropic) usage = anthropicUsage(envelope);
         if (provider === "gemini-native") usage = geminiUsage(envelope);
-        return { mode: "live", value: checkOutput(request, parseJson(transport.text(envelope))) };
+        outputStep = { stage: "provider_envelope", category: "PROVIDER_ENVELOPE_INVALID", rule: "extract_completed_text" };
+        const text = transport.text(envelope);
+        outputStep = { stage: "output_json", category: "JSON_INVALID", rule: "parse_generated_json" };
+        const output = parseJson(text);
+        return { mode: "live", value: checkOutput(request, output) };
       } catch (error) {
         const failure = controller.signal.aborted ? new AiProviderError("timeout")
           : error instanceof AiProviderError ? error : new AiProviderError("unavailable");
         errorCode = failure.code;
+        if (errorCode === "AI_OUTPUT_INVALID") outputValidation = failure.outputValidation ?? (outputStep ? [outputStep] : undefined);
         throw failure;
       } finally {
         clearTimeout(timer);
@@ -247,6 +287,7 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
         const round = (ms: number) => Math.round(ms * 100) / 100;
         console.info(JSON.stringify({
           event: "ai_provider_request",
+          ...metadata,
           provider,
           model: /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,100}$/.test(model) && !model.includes(key) ? model : null,
           purpose,
@@ -256,6 +297,7 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
           bodyReadMs: bodyReadMs === undefined ? null : round(bodyReadMs),
           providerMs: round(performance.now() - started),
           errorCode: errorCode ?? null,
+          ...(outputValidation ? { outputValidation } : {}),
           usage,
         }));
       }

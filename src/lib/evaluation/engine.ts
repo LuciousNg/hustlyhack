@@ -41,6 +41,7 @@ export async function evaluateSession(
   input: unknown,
   state: SessionState,
   makeProvider: EvaluationProviderFactory,
+  requestId?: string,
 ): Promise<ValidationResult<VerdictResponse>> {
   const catalog = getChallengeRepository().listChallenges();
   const checked = validateVerdictRequest(input, catalog);
@@ -63,6 +64,8 @@ export async function evaluateSession(
     purpose: "reasoning",
     maxOutputTokens: 3072,
     outputSchema: verdictOutputSchema(challenge.rubric),
+    requestId,
+    task: { kind: "verdict" },
     validate: (output) => finalizeGeneratedVerdict(output, challenge, request),
   });
   if (generated.mode !== provider.mode) throw new AiProviderError("output");

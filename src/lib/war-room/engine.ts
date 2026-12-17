@@ -47,6 +47,7 @@ export async function generateQuestion(
   challenge: Challenge,
   makeProvider: QuestionProviderFactory,
   timing: QuestionPerformance,
+  requestId?: string,
 ): Promise<QuestionResponse> {
   const promptStarted = performance.now();
   const prompt = buildQuestionPrompt(challenge, request);
@@ -68,6 +69,8 @@ export async function generateQuestion(
       input: prompt.input,
       maxOutputTokens: purpose === "fast" ? 640 : 1024,
       outputSchema,
+      requestId,
+      task: { kind: "question", turn: prompt.turn },
       validate(output) {
         const validationStarted = performance.now();
         try {
@@ -75,9 +78,16 @@ export async function generateQuestion(
           if (!checked.ok) return checked;
           const { question, evidence, followUpToTurn } = checked.value;
           const normalized = comparable(question);
-          if (!normalized || previousQuestions.has(normalized)) return { ok: false };
+          if (!normalized || previousQuestions.has(normalized)) return {
+            ok: false, issues: [{
+              path: "question.question", rule: normalized ? "duplicate_question" : "question_normalization",
+              message: "Expected a substantive, distinct question.",
+            }],
+          };
           if (prompt.turn > 1 && (evidence.source !== "answer" || evidence.turn !== prompt.turn - 1 || followUpToTurn !== evidence.turn)) {
-            return { ok: false };
+            return { ok: false, issues: [{
+              path: "question.evidence", rule: "latest_answer", message: "Expected a reference to the latest answer.",
+            }] };
           }
           return checked;
         } finally {

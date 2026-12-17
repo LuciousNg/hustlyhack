@@ -68,8 +68,22 @@ function responseText(envelope: unknown) {
   const candidates = response?.candidates;
   const candidate = Array.isArray(candidates) && candidates.length === 1 ? object(candidates[0]) : undefined;
   const content = object(candidate?.content);
-  if ((blocked !== undefined && blocked !== "BLOCK_REASON_UNSPECIFIED") ||
-      candidate?.finishReason !== "STOP" || content?.role !== "model" || !Array.isArray(content.parts)) {
+  if (blocked !== undefined && blocked !== "BLOCK_REASON_UNSPECIFIED") {
+    throw new AiProviderError("output", [{
+      stage: "provider_envelope", category: "PROVIDER_OUTPUT_BLOCKED", rule: "gemini_prompt_block",
+    }]);
+  }
+  if (candidate?.finishReason === "SAFETY") {
+    throw new AiProviderError("output", [{
+      stage: "provider_envelope", category: "PROVIDER_OUTPUT_BLOCKED", rule: "gemini_candidate_safety",
+    }]);
+  }
+  if (candidate?.finishReason === "MAX_TOKENS") {
+    throw new AiProviderError("output", [{
+      stage: "provider_envelope", category: "PROVIDER_OUTPUT_TRUNCATED", rule: "gemini_token_limit",
+    }]);
+  }
+  if (candidate?.finishReason !== "STOP" || content?.role !== "model" || !Array.isArray(content.parts)) {
     throw new AiProviderError("output");
   }
   const parts: string[] = [];

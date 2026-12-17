@@ -126,6 +126,44 @@ The shared adapter caps the engine output target at 8,192 tokens, history at 16 
 
 Handlers use `AiProviderError.status` and `toResponseBody()` for the v1 error envelope. The adapter ignores raw upstream error bodies. Live transports log `ai_provider_request` with provider, sanitized model ID, purpose, effective `timeoutMs`, upstream HTTP status, timing and sanitized error code. Gemini Native and Anthropic record numeric input, output and thinking token counts when available. The route logs separately record the public HTTP status. Logs exclude request and response content, credentials, transcript and thinking blocks. [Claude API errors](https://platform.claude.com/docs/en/api/errors)
 
+### Diagnosing invalid AI output
+
+Find `ai_provider_request` by its server-generated `requestId`. The same ID appears in `war_room_question_timing` and links a verdict response validation failure in `arena_verdict_response` to its provider attempt. Logs give the provider, requested model, FAST or REASONING purpose, task, and question turn when applicable. The client session ID is never used as a log correlation ID.
+
+| Stage | What failed | Example categories |
+| --- | --- | --- |
+| `provider_body`, `provider_json` | Bounded response reader or JSON parsing of the upstream envelope | `PROVIDER_BODY_INVALID`, `JSON_INVALID` |
+| `provider_envelope` | Transport could not extract completed visible text | `PROVIDER_ENVELOPE_INVALID`, `PROVIDER_OUTPUT_BLOCKED`, `PROVIDER_OUTPUT_TRUNCATED` |
+| `output_json` | Visible text could not be parsed as JSON | `JSON_INVALID` |
+| `output_shape` | Parsed object failed validation of required fields, types, enums, lengths or bounds | `REQUIRED_FIELD_MISSING`, `FIELD_TYPE_INVALID`, `ENUM_INVALID` |
+| `domain_validation` | The draft conflicts with canonical turn order, grounded evidence, follow-up or scoring rules | `PERSONA_MISMATCH`, `EVIDENCE_QUOTE_NOT_FOUND`, `EVIDENCE_OFFSET_MISMATCH`, `FOLLOW_UP_REFERENCE_INVALID`, `RUBRIC_CRITERION_INVALID`, `SCORE_OUT_OF_RANGE` |
+| `response_envelope` | The verdict handler rejected the assembled v1 response | `SESSION_ID_MISMATCH`, `CHALLENGE_ID_MISMATCH` |
+
+An upstream non-2xx or network failure uses the existing transport error code. An upstream 200 with `outputValidation` in the log indicates a failure during response reading or validation. For example, a quote that exists in the selected source but fails the exact UTF-16 slice check produces this entry in `outputValidation`:
+
+```json
+{
+  "stage": "domain_validation",
+  "category": "EVIDENCE_OFFSET_MISMATCH",
+  "rule": "evidence_utf16_offset",
+  "path": "question.evidence"
+}
+```
+
+The adapter logs up to eight diagnostics from known rules. It limits paths to recognized schema field names and array indices. Unknown keys, validator messages, field values, quotes, prompts, full responses and credentials are excluded. For reproduction, use a stub with synthetic input and add one controlled discrepancy at a time. The public error remains HTTP 502 with `AI_OUTPUT_INVALID`.
+
+### Gemini schema projection audit
+
+| Constraint | Gemini projection | Server validation |
+| --- | --- | --- |
+| Draft shape | Required fields, closed objects, enums, separate evidence branches, array lengths and numeric bounds | JavaScript types, required fields, allowed keys, enums and numeric checks |
+| Text | String type | Nonblank content and UTF-16 length limits. Gemini does not enforce string length constraints during constrained decoding. |
+| War Room | Exact turn and persona. Submission evidence in turn one, latest-answer evidence and matching follow-up number thereafter. | Turn and persona order, distinct substantive questions, latest-answer reference, and verbatim evidence with exact UTF-16 offsets into the actual source |
+| Verdict | Canonical criterion ID enum and count, common upper score bound based on the largest scale, and priority range 1–5 | Exact rubric coverage with distinct IDs, the score range for each individual criterion, and action priorities matching array order |
+| Public response | Only generated draft fields. No session or challenge ID, mode, total score, or practice notice. | The server attaches envelope identity and mode, computes the weighted total and attaches the notice. The verdict route validates the assembled response. |
+
+The projection is sent to Gemini with the request. The server parses the result and runs its existing validators. The schema cannot check whether an evidence quote exists in the actual submission or whether UTF-16 offsets select it. Verdict action order and score-to-criterion relationships are enforced by the backend. BE-08.5C changes diagnostics only. The BE-08.5B output was unavailable for inspection, so the original failing rule remains unknown. [Gemini structured output constraints](https://ai.google.dev/gemini-api/docs/structured-output#limitations)
+
 ## Timeout policy
 
 | Server variable | Applies to | Default |

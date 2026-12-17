@@ -9,45 +9,61 @@ import {
   type QuestionResponse, type VerdictRequest, type VerdictResponse,
 } from "./arena-api";
 
-export type ValidationIssue = { path: string; message: string };
+export type ValidationRule =
+  | "required_field" | "field_type" | "unexpected_field" | "text_bounds" | "number_bounds" | "array_bounds"
+  | "allowed_value" | "id_format" | "turn_order" | "persona_order" | "evidence_source" | "evidence_range"
+  | "evidence_reference" | "evidence_reference_shape" | "evidence_quote" | "evidence_utf16_offset" | "follow_up_reference" | "latest_answer"
+  | "question_normalization" | "duplicate_question" | "criterion_coverage" | "criterion_score" | "criterion_score_bounds" | "action_criteria"
+  | "session_identity" | "challenge_identity" | "weighted_total" | "practice_notice";
+export type ValidationIssue = { path: string; message: string; rule?: ValidationRule };
 export type ValidationResult<T> =
   | { ok: true; value: T }
   | { ok: false; code: "VALIDATION_ERROR" | "CHALLENGE_NOT_FOUND" | "INVALID_SESSION_STATE"; issues: ValidationIssue[] };
 type Issues = ValidationIssue[];
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-function issue(issues: Issues, path: string, message: string) { issues.push({ path, message }); }
+function issue(issues: Issues, path: string, message: string, rule?: ValidationRule) {
+  issues.push({ path, message, ...(rule ? { rule } : {}) });
+}
+
+function shapeRule(value: unknown, correctType: boolean, rule: ValidationRule): ValidationRule {
+  return value === undefined ? "required_field" : correctType ? rule : "field_type";
+}
 function object(value: unknown, keys: string[], path: string, issues: Issues): Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
-    issue(issues, path, "Expected a plain object.");
+    issue(issues, path, "Expected a plain object.", shapeRule(value, false, "field_type"));
     return {};
   }
   for (const key of Object.keys(value)) {
-    if (!keys.includes(key)) issue(issues, path, "Unexpected field.");
+    if (!keys.includes(key)) issue(issues, path, "Unexpected field.", "unexpected_field");
   }
   return value as Record<string, unknown>;
 }
 function text(value: unknown, path: string, issues: Issues, max: number = LIMITS.rationale, allowEmpty = false) {
   if (typeof value !== "string" || value.length > max || (!allowEmpty && !value.trim())) {
-    issue(issues, path, `Expected ${allowEmpty ? "" : "nonblank "}text up to ${max} UTF-16 units.`);
+    issue(issues, path, `Expected ${allowEmpty ? "" : "nonblank "}text up to ${max} UTF-16 units.`,
+      shapeRule(value, typeof value === "string", "text_bounds"));
   }
 }
-function number(value: unknown, min: number, max: number, path: string, issues: Issues, integer = false) {
+function number(value: unknown, min: number, max: number, path: string, issues: Issues, integer = false, rule: ValidationRule = "number_bounds") {
   if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
-    issue(issues, path, `Expected ${integer ? "integer" : "finite number"} in [${min}, ${max}].`);
+    issue(issues, path, `Expected ${integer ? "integer" : "finite number"} in [${min}, ${max}].`,
+      shapeRule(value, typeof value === "number", rule));
   }
 }
-function choice(value: unknown, allowed: readonly string[], path: string, issues: Issues) {
-  if (typeof value !== "string" || !allowed.includes(value)) issue(issues, path, "Unsupported value.");
+function choice(value: unknown, allowed: readonly string[], path: string, issues: Issues, rule: ValidationRule = "allowed_value") {
+  if (typeof value !== "string" || !allowed.includes(value)) {
+    issue(issues, path, "Unsupported value.", shapeRule(value, typeof value === "string", rule));
+  }
 }
 function id(value: unknown, path: string, issues: Issues) {
   text(value, path, issues, LIMITS.id);
-  if (typeof value === "string" && !ID.test(value)) issue(issues, path, "Expected a lowercase hyphenated ID.");
+  if (typeof value === "string" && !ID.test(value)) issue(issues, path, "Expected a lowercase hyphenated ID.", "id_format");
 }
 function array(value: unknown, min: number, max: number, path: string, issues: Issues): unknown[] {
   if (!Array.isArray(value) || value.length < min || value.length > max) {
-    issue(issues, path, `Expected ${min}..${max} items.`);
+    issue(issues, path, `Expected ${min}..${max} items.`, shapeRule(value, Array.isArray(value), "array_bounds"));
     return [];
   }
   return value;
@@ -160,13 +176,15 @@ export function validateChallengeResponse(input: unknown, expectedId?: string): 
 
 function evidenceShape(value: unknown, path: string, issues: Issues) {
   const e = object(value, ["source", "turn", "start", "end", "quote"], path, issues);
-  choice(e.source, ["submission", "answer"], `${path}.source`, issues);
-  number(e.start, 0, LIMITS.submission, `${path}.start`, issues, true);
-  number(e.end, 1, LIMITS.submission, `${path}.end`, issues, true);
+  choice(e.source, ["submission", "answer"], `${path}.source`, issues, "evidence_source");
+  number(e.start, 0, LIMITS.submission, `${path}.start`, issues, true, "evidence_range");
+  number(e.end, 1, LIMITS.submission, `${path}.end`, issues, true, "evidence_range");
   text(e.quote, `${path}.quote`, issues, LIMITS.quote);
-  if (typeof e.start === "number" && typeof e.end === "number" && e.end <= e.start) issue(issues, path, "Evidence range must be nonempty.");
-  if (e.source === "answer") number(e.turn, 1, TURN_PERSONAS.length, `${path}.turn`, issues, true);
-  else if ("turn" in e) issue(issues, `${path}.turn`, "Submission evidence has no turn.");
+  if (typeof e.start === "number" && typeof e.end === "number" && e.end <= e.start) {
+    issue(issues, path, "Evidence range must be nonempty.", "evidence_range");
+  }
+  if (e.source === "answer") number(e.turn, 1, TURN_PERSONAS.length, `${path}.turn`, issues, true, "evidence_reference_shape");
+  else if ("turn" in e) issue(issues, `${path}.turn`, "Submission evidence has no turn.", "evidence_reference_shape");
 }
 
 function questionShape(value: unknown, path: string, issues: Issues) {
@@ -189,18 +207,31 @@ function transcriptShape(value: unknown, path: string, issues: Issues) {
 
 /** References resolve to the actual supplied text, not an invented quote. */
 export function evidenceResolves(e: EvidenceReference, submission: string, turns: readonly WarRoomTurn[]): boolean {
-  const source = e.source === "submission" ? submission : turns[e.turn - 1]?.answer;
+  const source = evidenceSource(e, submission, turns);
   return typeof source === "string" && Number.isInteger(e.start) && Number.isInteger(e.end) &&
     e.start >= 0 && e.end > e.start && e.end <= source.length && source.slice(e.start, e.end) === e.quote;
 }
 
+function evidenceSource(e: EvidenceReference, submission: string, turns: readonly WarRoomTurn[]) {
+  return e.source === "submission" ? submission : turns[e.turn - 1]?.answer;
+}
+
+function checkEvidence(e: EvidenceReference, submission: string, turns: readonly WarRoomTurn[], path: string, issues: Issues) {
+  if (evidenceResolves(e, submission, turns)) return;
+  const source = evidenceSource(e, submission, turns);
+  const rule = source === undefined ? "evidence_reference"
+    : source.includes(e.quote) ? "evidence_utf16_offset" : "evidence_quote";
+  issue(issues, path, "Evidence does not resolve to supplied content.", rule);
+}
+
 function questionContext(q: JudgeQuestion, submission: string, previous: WarRoomTurn[], path: string, issues: Issues) {
   const expected = previous.length + 1;
-  if (q.turn !== expected || q.persona !== TURN_PERSONAS[expected - 1]) issue(issues, path, "Turn or persona differs from server order.");
-  if (!evidenceResolves(q.evidence, submission, previous)) issue(issues, `${path}.evidence`, "Evidence does not resolve to supplied content.");
-  if (q.turn === 2 && q.followUpToTurn !== 1) issue(issues, path, "Turn two must follow up on answer one.");
+  if (q.turn !== expected) issue(issues, `${path}.turn`, "Turn differs from server order.", "turn_order");
+  if (q.persona !== TURN_PERSONAS[expected - 1]) issue(issues, `${path}.persona`, "Persona differs from server order.", "persona_order");
+  checkEvidence(q.evidence, submission, previous, `${path}.evidence`, issues);
+  if (q.turn === 2 && q.followUpToTurn !== 1) issue(issues, `${path}.followUpToTurn`, "Turn two must follow up on answer one.", "follow_up_reference");
   if (q.followUpToTurn !== undefined && (q.followUpToTurn >= q.turn || q.evidence.source !== "answer" || q.evidence.turn !== q.followUpToTurn)) {
-    issue(issues, path, "A follow-up must reference an earlier answer.");
+    issue(issues, `${path}.followUpToTurn`, "A follow-up must reference an earlier answer.", "follow_up_reference");
   }
 }
 
@@ -238,15 +269,27 @@ export function validateVerdictRequest(input: unknown, catalog: readonly Challen
   return requestContext(input, catalog, true);
 }
 
+class RubricScoreError extends Error {
+  constructor(message: string, readonly rule: "criterion_coverage" | "criterion_score", readonly path: string) {
+    super(message);
+  }
+}
+
 export function calculateWeightedTotal(rubric: Challenge["rubric"], scores: readonly Pick<CriterionScore, "criterionId" | "score">[]): number {
   const issues: Issues = [];
   rubricShape(rubric, "rubric", issues);
   const byId = new Map(scores.map((s) => [s.criterionId, s.score]));
-  if (issues.length || scores.length !== rubric.criteria.length || byId.size !== scores.length) throw new Error("Invalid rubric or criterion coverage.");
+  if (issues.length || scores.length !== rubric.criteria.length || byId.size !== scores.length) {
+    throw new RubricScoreError("Invalid rubric or criterion coverage.", "criterion_coverage", "verdict.criteria");
+  }
   let total = 0;
   for (const criterion of rubric.criteria) {
     const score = byId.get(criterion.id);
-    if (score === undefined || !Number.isFinite(score) || score < 0 || score > criterion.scale.max) throw new Error("Invalid criterion score.");
+    if (score === undefined) throw new RubricScoreError("Invalid criterion score.", "criterion_coverage", "verdict.criteria");
+    if (!Number.isFinite(score) || score < 0 || score > criterion.scale.max) {
+      const index = scores.findIndex((entry) => entry.criterionId === criterion.id);
+      throw new RubricScoreError("Invalid criterion score.", "criterion_score", `verdict.criteria.${index}.score`);
+    }
     total += (score / criterion.scale.max) * criterion.weight;
   }
   return Math.round((total + Number.EPSILON) * 100) / 100;
@@ -262,15 +305,15 @@ function verdictShape(input: unknown, issues: Issues, draft = false) {
     const p = `verdict.criteria.${i}`;
     const c = object(item, ["criterionId", "score", "rationale", "evidence"], p, issues);
     id(c.criterionId, `${p}.criterionId`, issues);
-    number(c.score, 0, 100, `${p}.score`, issues);
+    number(c.score, 0, 100, `${p}.score`, issues, false, "criterion_score_bounds");
     text(c.rationale, `${p}.rationale`, issues);
     const e = object(c.evidence, ["kind", "references", "reason"], `${p}.evidence`, issues);
     choice(e.kind, ["observed", "missing"], `${p}.evidence.kind`, issues);
     if (e.kind === "observed") {
-      if ("reason" in e) issue(issues, p, "Observed evidence must not declare a missing reason.");
+      if ("reason" in e) issue(issues, `${p}.evidence`, "Observed evidence must not declare a missing reason.", "unexpected_field");
       array(e.references, 1, 5, `${p}.evidence.references`, issues).forEach((r, j) => evidenceShape(r, `${p}.evidence.references.${j}`, issues));
     } else {
-      if ("references" in e) issue(issues, p, "Missing evidence must not contain references.");
+      if ("references" in e) issue(issues, `${p}.evidence`, "Missing evidence must not contain references.", "unexpected_field");
       text(e.reason, `${p}.evidence.reason`, issues);
     }
   });
@@ -287,7 +330,7 @@ function verdictShape(input: unknown, issues: Issues, draft = false) {
   });
   if (!draft) {
     number(v.totalScore, 0, 100, "verdict.totalScore", issues);
-    if (v.notice !== PRACTICE_NOTICE) issue(issues, "verdict.notice", "Practice notice is required.");
+    if (v.notice !== PRACTICE_NOTICE) issue(issues, "verdict.notice", "Practice notice is required.", "practice_notice");
   }
 }
 
@@ -295,19 +338,28 @@ function validateVerdictContext(v: VerdictDraft, challenge: Challenge, request: 
   let total: number | undefined;
   try {
     total = calculateWeightedTotal(challenge.rubric, v.criteria);
-  } catch { issue(issues, "verdict.criteria", "Scores must cover the canonical rubric exactly and stay within its scales."); }
-  const refs = [...v.highlights, ...v.criteria.flatMap((c) => c.evidence.kind === "observed" ? c.evidence.references : [])];
-  refs.forEach((e, i) => { if (!evidenceResolves(e, request.submission, request.turns)) issue(issues, `verdict.references.${i}`, "Evidence does not resolve."); });
+  } catch (error) {
+    issue(issues, error instanceof RubricScoreError ? error.path : "verdict.criteria",
+      "Scores must cover the canonical rubric exactly and stay within its scales.",
+      error instanceof RubricScoreError ? error.rule : "criterion_coverage");
+  }
+  v.highlights.forEach((e, i) => checkEvidence(e, request.submission, request.turns, `verdict.highlights.${i}`, issues));
+  v.criteria.forEach(({ evidence }, i) => {
+    if (evidence.kind === "observed") evidence.references.forEach((e, j) =>
+      checkEvidence(e, request.submission, request.turns, `verdict.criteria.${i}.evidence.references.${j}`, issues));
+  });
   const ids = new Set(challenge.rubric.criteria.map((c) => c.id));
   v.actions.forEach((a, i) => {
-    if (new Set(a.criterionIds).size !== a.criterionIds.length || a.criterionIds.some((c) => !ids.has(c))) issue(issues, `verdict.actions.${i}.criterionIds`, "Expected distinct canonical criterion IDs.");
+    if (new Set(a.criterionIds).size !== a.criterionIds.length || a.criterionIds.some((c) => !ids.has(c))) {
+      issue(issues, `verdict.actions.${i}.criterionIds`, "Expected distinct canonical criterion IDs.", "action_criteria");
+    }
   });
   return total;
 }
 
 function verdictContext(v: FinalVerdict, challenge: Challenge, request: VerdictRequest, issues: Issues) {
   const total = validateVerdictContext(v, challenge, request, issues);
-  if (total !== undefined && v.totalScore !== total) issue(issues, "verdict.totalScore", "Total differs from deterministic application score.");
+  if (total !== undefined && v.totalScore !== total) issue(issues, "verdict.totalScore", "Total differs from deterministic application score.", "weighted_total");
 }
 
 /** Finalize a provider draft after the caller has validated the request against the canonical catalog. */
@@ -324,8 +376,8 @@ export function finalizeGeneratedVerdict(input: unknown, challenge: Challenge, r
 }
 
 function responseIdentity(data: Record<string, unknown>, request: QuestionRequest, issues: Issues) {
-  if (data.sessionId !== request.sessionId) issue(issues, "sessionId", "Response session does not match request.");
-  if (data.challengeId !== request.challengeId) issue(issues, "challengeId", "Response challenge does not match request.");
+  if (data.sessionId !== request.sessionId) issue(issues, "sessionId", "Response session does not match request.", "session_identity");
+  if (data.challengeId !== request.challengeId) issue(issues, "challengeId", "Response challenge does not match request.", "challenge_identity");
   choice(data.mode, ["live", "mock"], "mode", issues);
 }
 
