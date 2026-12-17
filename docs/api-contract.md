@@ -1,6 +1,6 @@
 # Arena API contract — BE-01, version 1
 
-Version 1 covers the challenge GET endpoints (BE-02), the War Room question endpoint (BE-04) and the proposed verdict endpoint (BE-01). The internal verdict engine is available in BE-05. The JSON mock examples remain separate from the local catalog.
+Version 1 covers the challenge GET endpoints (BE-02), the War Room question endpoint (BE-04) and the Final Verdict endpoint (BE-06), which uses the BE-05 evaluation engine. The BE-01 JSON mock examples use a separate challenge fixture. The [captured verdict exchange](./verdict-http-example.json) uses the server catalog.
 
 ## Ownership and imports
 
@@ -60,7 +60,7 @@ All fields below are required unless explicitly marked optional. Array element f
 | Verdict details | strengths/gaps: 0..5 strings; limitations: 1..5 strings; all up to 2,000 units; observed references: 1..5 per criterion; highlights: 1..4 valid references |
 | Actions | 3..5, priority consecutive 1..N in array order, text up to 2,000; 1..10 distinct canonical criterion IDs per action |
 | Challenge list | 0..100 complete Challenge objects, unique IDs; no pagination/filter parameters in v1 |
-| POST transport | JSON object only, `Content-Type: application/json`. The question endpoint enforces the 128 KiB raw UTF-8 body cap before JSON parsing |
+| POST transport | JSON object only, `Content-Type: application/json`. Both POST endpoints enforce the 128 KiB raw UTF-8 body cap before JSON parsing |
 
 Offsets are **zero-based UTF-16 indices**, end-exclusive, into exact untrimmed submission/answer text. They are not UTF-8 byte offsets or Unicode code-point offsets. For example, `"  🧪 pilot".slice(2, 4)` is `"🧪"`. No invented quotes; answer references resolve by one-based question turn. A question can cite only submission text or **earlier** answered turns, never its own/future answer. Verdict references may cite any answered turn.
 
@@ -68,7 +68,7 @@ Offsets are **zero-based UTF-16 indices**, end-exclusive, into exact untrimmed s
 
 All successes are HTTP **200**, `Content-Type: application/json`, using the payloads below without an additional envelope. Handled failures use `ApiErrorResponse`. GET takes no body or query parameters and rejects unsupported query fields with 400. The detail handler awaits the Next.js `params` promise and validates the segment decoded by Next.js. Both handlers read the same server catalog, which is validated and cached on first use. The implemented sample ID is `campus-room-pilot`.
 
-| Endpoint | Request | Success response | Planned failure statuses |
+| Endpoint | Request | Success response | Failure statuses |
 | --- | --- | --- | --- |
 | `GET /api/challenges` | No body/query | `{challenges: Challenge[]}`; empty list valid | 400 unsupported query, 500 |
 | `GET /api/challenges/[id]` | Path `id: string`, no body/query | `{challenge: Challenge}` | 400 malformed ID/query, 404, 500 |
@@ -92,7 +92,13 @@ Each generated question after turn 1 cites the immediately preceding answer. The
 
 The engine checks quote resolution, turn order, persona and repeated question text after case and punctuation normalization. Semantic repetition and depth of reasoning still require evaluation with live responses. Hosted live use requires abuse and spend controls. Client history remains an unverified snapshot even after validation.
 
-The client can store the response question as `pendingQuestion`. After the student answers, append `{question, answer}` to `turns`, clear `pendingQuestion`, and send the full updated snapshot for the next question. Preserve the exact submitted text and existing answers. After four answered turns the question endpoint returns `409`. Verdict generation is a later phase.
+The client can store the response question as `pendingQuestion`. After the student answers, append `{question, answer}` to `turns`, clear `pendingQuestion`, and send the full updated snapshot for the next question. Preserve the exact submitted text and existing answers. After four answered turns the question endpoint returns `409` and the snapshot is eligible for verdict.
+
+### Final Verdict
+
+Send the same four request fields to `POST /api/arena/verdict` after the fourth answer. The handler checks the catalog ID, submission, ordered turns, canonical personas and exact evidence references before it invokes evaluation. Four valid answered turns qualify the snapshot for the engine's `examining` context. There is no client `state` field. The server then validates the outgoing `VerdictResponse` and responds with `Cache-Control: no-store`.
+
+For each score row, join `verdict.criteria[].criterionId` to `challenge.rubric.criteria[].id` from `GET /api/challenges/[id]` to display the criterion name, weight and scale. Display the server's `verdict.totalScore` and practice notice. In mock mode, show **Simulated AI** and treat the placeholder scores as demonstrations of the format. After success the client can store `verdict` and advance the local session to `completed`. This endpoint has no replay protection, so re-sending the same snapshot can start another evaluation.
 
 ### Errors
 
@@ -111,7 +117,7 @@ The client can store the response question as `pendingQuestion`. After the stude
 
 Error shape: `{error: {code, message, issues?, retryAfterSeconds?}}`. `code` is exactly an allowlisted code; `message` is nonblank, ≤300 units. Optional `issues` contains 1..20 `{path, message}` entries (path ≤200, message ≤300 units). Optional integer `retryAfterSeconds` is 1..3,600 and only allowed for RATE_LIMITED/AI_UNAVAILABLE; future transport should match a `Retry-After` header. No 401/403 contract is invented without an auth implementation.
 
-Validation helpers return `{ok: true, value}` or `{ok: false, code, issues}`; this internal result is **not** the HTTP response envelope. Future handlers must cap/map issues to safe error payloads and never echo submitted text, provider stack traces, secrets or internal prompts. Invalid provider response validators return validation issues; the adapter/handler must map those to AI_OUTPUT_INVALID/502, not a client 400. No retry policy or abuse protection is implemented by these types.
+Validation helpers return internal `{ok: true, value}` or `{ok: false, code, issues}` results. The verdict handler returns allowlisted error codes and messages, with `AI_OUTPUT_INVALID` and HTTP 502 for invalid provider output. The adapter sends one bounded request per evaluation and propagates failures without automatic retry.
 
 ### JSON examples
 
@@ -183,6 +189,82 @@ $followUp | ConvertTo-Json -Depth 10
 
 Expect `mode: "mock"` and turn 2 with `followUpToTurn: 1`. Its quote should be `We will measure successful bookings.` and the question should ask about the denominator. Change that answer to `We did not verify club participation.` and send the second request again to compare. Stop the server and close its dedicated PowerShell window when finished.
 
+### Manual Final Verdict smoke test in PowerShell
+
+Start a dedicated PowerShell 7 window in the repository, set mock mode for this process, and start the production server on loopback:
+
+```powershell
+$env:AI_MODE = 'mock'
+npm run build
+npm run start -- --hostname 127.0.0.1 --port 3206
+```
+
+Run the following in a second PowerShell 7 window. It discovers the challenge, joins the scorecard to the canonical rubric and verifies the early verdict error before completing turn four.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$base = 'http://127.0.0.1:3206'
+$challengeId = 'campus-room-pilot'
+$catalog = Invoke-RestMethod -Uri "$base/api/challenges"
+if ($challengeId -notin $catalog.challenges.id) { throw 'Challenge missing from catalog.' }
+$challenge = (Invoke-RestMethod -Uri "$base/api/challenges/$challengeId").challenge
+$question = @{ Uri = "$base/api/arena/question"; Method = 'Post'; ContentType = 'application/json' }
+$verdict = @{ Uri = "$base/api/arena/verdict"; Method = 'Post'; ContentType = 'application/json' }
+$request = [ordered]@{
+    sessionId = 'verdict-api-demo'
+    challengeId = $challengeId
+    submission = 'We expect to reduce room conflicts by 50%.'
+    turns = @()
+}
+$answers = @(
+    'We will measure successful bookings.'
+    'We will compare completed requests with all requests.'
+    'We would investigate changes in demand across weeks.'
+    'We would switch to the manual room spreadsheet.'
+)
+for ($i = 0; $i -lt $answers.Count; $i++) {
+    if ($i -eq 3) {
+        $early = Invoke-WebRequest @verdict -Body ($request | ConvertTo-Json -Depth 12) -SkipHttpErrorCheck
+        if ($early.StatusCode -ne 409 -or
+            ($early.Content | ConvertFrom-Json).error.code -ne 'INVALID_SESSION_STATE') {
+            throw 'Expected HTTP 409 with INVALID_SESSION_STATE after three answers.'
+        }
+    }
+    $next = Invoke-RestMethod @question -Body ($request | ConvertTo-Json -Depth 12)
+    if ($next.mode -ne 'mock' -or $next.question.turn -ne ($i + 1)) {
+        throw 'Expected the next mock turn.'
+    }
+    $request.turns += @{ question = $next.question; answer = $answers[$i] }
+}
+$requestJson = $request | ConvertTo-Json -Depth 12
+$http = Invoke-WebRequest @verdict -Body $requestJson
+$result = $http.Content | ConvertFrom-Json
+if ($http.StatusCode -ne 200 -or $http.Headers['Cache-Control'] -ne 'no-store' -or
+    $result.mode -ne 'mock' -or $result.challengeId -ne $challengeId -or
+    $result.sessionId -ne $request.sessionId) {
+    throw 'Expected an uncached HTTP 200 mock verdict for this session and challenge.'
+}
+if ($result.verdict.criteria.Count -ne $challenge.rubric.criteria.Count) {
+    throw 'Scorecard criterion count does not match the rubric.'
+}
+$weighted = 0
+foreach ($criterion in $challenge.rubric.criteria) {
+    $matches = @($result.verdict.criteria | Where-Object { $_.criterionId -eq $criterion.id })
+    if ($matches.Count -ne 1) { throw "Expected exactly one score for $($criterion.id)." }
+    $score = $matches[0].score
+    if ($score -lt $criterion.scale.min -or $score -gt $criterion.scale.max) {
+        throw "Score outside rubric range for $($criterion.id)."
+    }
+    $weighted += ($score / $criterion.scale.max) * $criterion.weight
+}
+$expected = [Math]::Round($weighted, 2, [MidpointRounding]::AwayFromZero)
+if ($result.verdict.totalScore -ne $expected) { throw 'Weighted score mismatch.' }
+$requestJson
+$result | ConvertTo-Json -Depth 12
+```
+
+Expect HTTP 409 with `INVALID_SESSION_STATE` after three answers and HTTP 200 with `mode: "mock"` after four. The mock scorecard contains three placeholder scores of 0/5 and a total of 0/100. Stop the server with Ctrl+C and close the dedicated window when finished. The [captured HTTP exchange](./verdict-http-example.json) contains the full request and response from this run. The nonzero score in the [engine example](./evaluation.md#example) comes from an injected test fixture.
+
 ## Session lifecycle
 
 `ready → sprinting → submitted → examining → completed`
@@ -209,4 +291,4 @@ In the BE-01 mock example: evidence `2/5 × 60 = 24`, feasibility `3/5 × 40 = 2
 
 ## Verification scope
 
-`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers the catalog and GET handlers. `tests/war-room.test.tsx` covers the question handler with mocks and stubs. `tests/evaluation.test.tsx` verifies the internal verdict engine, completion gate, scoring, evidence and provider failures. The verdict HTTP endpoint, hosted rate and spend controls, and live evaluation quality remain pending.
+`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers the catalog and GET handlers. `tests/war-room.test.tsx` covers the question handler with mocks and stubs. `tests/evaluation.test.tsx` verifies the internal verdict engine. `tests/verdict-api.test.tsx` covers the handler with a full mock War Room session, a nonzero total through a stubbed provider and safe HTTP errors. Hosted rate and spend controls and live evaluation quality remain pending.

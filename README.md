@@ -6,9 +6,9 @@
 
 HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
 
-**Status:** The home (`/`) and Arena entry (`/arena`) provide navigation and an empty state. The server provides the challenge catalog, War Room question endpoint and internal rubric evaluation engine. The Arena UI workflow and verdict endpoint are pending.
+**Status:** The home (`/`) and Arena entry (`/arena`) provide navigation and an empty state. The server provides the challenge catalog, War Room questions and Final Verdict API. The Arena UI workflow is pending.
 
-BE-01 defines the shared domain types, validators and API contracts. BE-02 serves the simulated challenge through `GET /api/challenges` and `GET /api/challenges/[id]`. BE-04 adds `POST /api/arena/question`, which uses the BE-03 adapter to generate a grounded first question and follow-ups. The [API contract](./docs/api-contract.md#manual-war-room-smoke-test-in-powershell) includes a local PowerShell walkthrough with mock mode.
+BE-01 defines the shared domain types, validators and API contracts. BE-02 serves the simulated challenge through `GET /api/challenges` and `GET /api/challenges/[id]`. BE-04 adds `POST /api/arena/question` for grounded questions and follow-ups. BE-06 exposes the BE-05 rubric engine through `POST /api/arena/verdict` after four answered turns. Follow the [PowerShell walkthrough](./docs/api-contract.md#manual-final-verdict-smoke-test-in-powershell) to test the full server flow with simulated AI.
 
 ## Problem
 
@@ -42,7 +42,7 @@ The MVP prioritizes one high-quality challenge, three distinct judge personas, a
 
 ## Proposed architecture
 
-The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server. The War Room question endpoint uses the server-side adapter in [the provider configuration and test guide](./docs/ai-provider.md).
+The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server. Both AI endpoints use the server-side adapter described in [the provider configuration and test guide](./docs/ai-provider.md).
 
 - Next.js App Router + TypeScript + React 19+ (compatible with the selected Next.js release) + Tailwind CSS.
 - Astryx is the preferred component-library candidate, conditional on a small integration gate; accessible React + Tailwind is the fallback without changing the backend.
@@ -98,9 +98,14 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   ├── layout.tsx
 │   │   ├── page.tsx
 │   │   ├── api/
-│   │   │   ├── arena/question/
-│   │   │   │   ├── handler.ts
-│   │   │   │   └── route.ts
+│   │   │   ├── arena/
+│   │   │   │   ├── json-body.ts
+│   │   │   │   ├── question/
+│   │   │   │   │   ├── handler.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── verdict/
+│   │   │   │       ├── handler.ts
+│   │   │   │       └── route.ts
 │   │   │   └── challenges/
 │   │   │       ├── [id]/route.ts
 │   │   │       ├── errors.ts
@@ -145,6 +150,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── challenges.test.tsx
 │   ├── evaluation.test.tsx
 │   ├── scaffold.test.tsx
+│   ├── verdict-api.test.tsx
 │   └── war-room.test.tsx
 └── docs/
     ├── ai-provider.md
@@ -152,7 +158,8 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
     ├── api-examples.json
     ├── evaluation.md
     ├── HACK@HUSTLY-Booklet.pdf
-    └── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
+    ├── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
+    └── verdict-http-example.json
 ```
 
 ### Directory responsibilities and ownership
@@ -241,7 +248,7 @@ npm run start
 
 `typecheck` runs `next typegen` before `tsc --noEmit`, so route types are available on a fresh checkout. Run build/type generation sequentially; they share generated files in `.next/`. `start` requires a successful build and uses port 3000 by default; stop the dev server first or pass `-- --port 3001`.
 
-`npm test` uses Node's real test runner with `tsx`. Three smoke tests render the synchronous shell through React DOM Server. The BE-01 contract tests additionally check domain validation, API mocks, rubric scoring, evidence and session transitions without new dependencies. These are not an end-to-end browser suite or proof of AI inference. Future provider tests must use mocks by default; live smoke tests require synthetic inputs and controlled cost.
+`npm test` uses Node's test runner with `tsx`. Shell smoke tests render through React DOM Server. Backend tests cover contracts, challenge routes, War Room turns, rubric scoring and verdict responses. The verdict integration suite completes four mock turns and separately verifies a nonzero weighted total using a stubbed provider transport. Live evaluation quality requires a separate smoke test with synthetic inputs and controlled cost.
 
 Manual check: open `/`, follow **Open Arena**, verify the empty state, follow **Return home**, and repeat through header links. Tab from the top to verify **Skip to content** and visible link focus. Check a narrow viewport for wrapping and overflow. Public deployment and provider spend controls remain later work.
 

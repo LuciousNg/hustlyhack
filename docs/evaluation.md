@@ -2,7 +2,7 @@
 
 BE-05 provides the server function `evaluatePracticeSession(input, state)` from `@/lib/evaluation`. The input follows the existing `VerdictRequest` contract. Pass the session state separately in server context. An eligible session is `examining` with exactly four answered turns and a valid submission and transcript. Pass `completed` only for a session that already has a verdict. It cannot be evaluated again through this function. The state and transcript checks establish eligibility within the supplied snapshot. They do not authenticate the history or prevent replay of the same snapshot.
 
-On input rejection the engine returns the existing `{ok: false, code, issues}` validation result. On success it returns `{ok: true, value}` with `value` shaped as `VerdictResponse`. Provider failures propagate as `AiProviderError`. The BE-06 handler will own HTTP mapping, body limits and any replay protection. This task exposes no verdict route.
+On input rejection the engine returns the existing `{ok: false, code, issues}` validation result. On success it returns `{ok: true, value}` with `value` shaped as `VerdictResponse`. Provider failures propagate as `AiProviderError`. The BE-06 handler validates the HTTP body and completed transcript, invokes the engine with server-side `examining` context and checks the outgoing response. See the [HTTP contract and smoke test](./api-contract.md#final-verdict).
 
 ## Prompt, scoring and evidence
 
