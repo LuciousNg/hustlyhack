@@ -1,0 +1,11 @@
+import { createAiProvider } from "@/lib/ai";
+import { handleQuestion } from "./handler";
+
+export const runtime = "nodejs";
+
+export function POST(request: Request) {
+  return handleQuestion(request, (mockQuestion) => {
+    if (process.env.AI_MODE === "mock") return createAiProvider({ mock: { output: mockQuestion() } });
+    return createAiProvider();
+  });
+}

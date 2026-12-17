@@ -6,9 +6,9 @@
 
 HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
 
-**Status:** The home (`/`) and Arena entry (`/arena`) provide navigation and an empty state. The server provides the challenge catalog and has a configurable AI adapter. The Arena workflow and live provider smoke test are pending.
+**Status:** The home (`/`) and Arena entry (`/arena`) provide navigation and an empty state. The server provides the challenge catalog and the War Room question endpoint. The Arena UI workflow and verdict endpoint are pending.
 
-BE-01 defines the shared domain types, runtime validators and API contracts. BE-02 serves an original simulated challenge from a validated local catalog through `GET /api/challenges` and `GET /api/challenges/[id]`. The Arena UI and AI endpoints remain at their previous stages. The [API contract](./docs/api-contract.md) describes the live GET endpoints and links to the tested [mock examples](./docs/api-examples.json).
+BE-01 defines the shared domain types, validators and API contracts. BE-02 serves the simulated challenge through `GET /api/challenges` and `GET /api/challenges/[id]`. BE-04 adds `POST /api/arena/question`, which uses the BE-03 adapter to generate a grounded first question and follow-ups. The [API contract](./docs/api-contract.md#manual-war-room-smoke-test-in-powershell) includes a local PowerShell walkthrough with mock mode.
 
 ## Problem
 
@@ -42,7 +42,7 @@ The MVP prioritizes one high-quality challenge, three distinct judge personas, a
 
 ## Proposed architecture
 
-The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server. BE-03 adds the server-side AI adapter behind the future Arena POST handlers. See the [adapter configuration and test guide](./docs/ai-provider.md).
+The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server. The War Room question endpoint uses the server-side adapter in [the provider configuration and test guide](./docs/ai-provider.md).
 
 - Next.js App Router + TypeScript + React 19+ (compatible with the selected Next.js release) + Tailwind CSS.
 - Astryx is the preferred component-library candidate, conditional on a small integration gate; accessible React + Tailwind is the fallback without changing the backend.
@@ -98,6 +98,9 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   ├── layout.tsx
 │   │   ├── page.tsx
 │   │   ├── api/
+│   │   │   ├── arena/question/
+│   │   │   │   ├── handler.ts
+│   │   │   │   └── route.ts
 │   │   │   └── challenges/
 │   │   │       ├── [id]/route.ts
 │   │   │       ├── errors.ts
@@ -119,7 +122,10 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   │   ├── index.ts
 │   │   │   ├── provider.ts
 │   │   │   └── provider-error.ts
-│   │   └── challenge-repository.ts
+│   │   ├── challenge-repository.ts
+│   │   └── war-room/
+│   │       ├── engine.ts
+│   │       └── prompt.ts
 │   ├── contracts/
 │   │   ├── arena-api.ts
 │   │   └── arena-validation.ts
@@ -133,7 +139,8 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── ai-provider.test.tsx
 │   ├── arena-contracts.test.tsx
 │   ├── challenges.test.tsx
-│   └── scaffold.test.tsx
+│   ├── scaffold.test.tsx
+│   └── war-room.test.tsx
 └── docs/
     ├── ai-provider.md
     ├── api-contract.md

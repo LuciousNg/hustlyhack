@@ -1,6 +1,6 @@
 # Arena API contract — BE-01, version 1
 
-Version 1 covers the implemented challenge GET endpoints (BE-02) and the proposed Arena POST endpoints (BE-01). The validators are dependency-free. The JSON mock examples remain separate from the local catalog served by the GET handlers.
+Version 1 covers the challenge GET endpoints (BE-02), the War Room question endpoint (BE-04) and the proposed verdict endpoint (BE-01). The validators are dependency-free. The JSON mock examples remain separate from the local catalog.
 
 ## Ownership and imports
 
@@ -60,7 +60,7 @@ All fields below are required unless explicitly marked optional. Array element f
 | Verdict details | strengths/gaps: 0..5 strings; limitations: 1..5 strings; all up to 2,000 units; observed references: 1..5 per criterion; highlights: 1..4 valid references |
 | Actions | 3..5, priority consecutive 1..N in array order, text up to 2,000; 1..10 distinct canonical criterion IDs per action |
 | Challenge list | 0..100 complete Challenge objects, unique IDs; no pagination/filter parameters in v1 |
-| POST transport | JSON object only, `Content-Type: application/json`; raw UTF-8 body ≤131,072 bytes (128 KiB). Future handler must enforce this **before parsing**; object validators do not read HTTP streams or measure raw bytes |
+| POST transport | JSON object only, `Content-Type: application/json`. The question endpoint enforces the 128 KiB raw UTF-8 body cap before JSON parsing |
 
 Offsets are **zero-based UTF-16 indices**, end-exclusive, into exact untrimmed submission/answer text. They are not UTF-8 byte offsets or Unicode code-point offsets. For example, `"  🧪 pilot".slice(2, 4)` is `"🧪"`. No invented quotes; answer references resolve by one-based question turn. A question can cite only submission text or **earlier** answered turns, never its own/future answer. Verdict references may cite any answered turn.
 
@@ -85,12 +85,14 @@ Every POST field is required. `turns: []` is required for the initial question. 
 | --- | --- | --- |
 | 1 | investor | Submission claim |
 | 2 | investor | `followUpToTurn: 1`, evidence source `answer`, `turn: 1` |
-| 3 | skeptic | Submission or earlier answer |
-| 4 | technical_judge | Submission or earlier answer |
+| 3 | skeptic | `followUpToTurn: 2`, evidence source `answer`, `turn: 2` |
+| 4 | technical_judge | `followUpToTurn: 3`, evidence source `answer`, `turn: 3` |
 
-This bounded v1 policy uses three perspectives and one mandatory dependent follow-up with four calls. Turns 3/4 may optionally declare a follow-up if they cite that earlier answer. Validators prove quote resolution and ordering; they **cannot prove** a generated question meaningfully follows the answer, asks one focused question, avoids giving solutions or is high-quality. Those remain provider prompt, adapter validation/review and later contrasting-input live-test responsibilities. No provider is implemented here.
+Each generated question after turn 1 cites the immediately preceding answer. The BE-01 input validator still accepts prior turns allowed by the v1 contract. This keeps existing transcripts compatible. The server resolves the canonical brief and rubric, then builds one prompt with the submission and compact question/answer history. Turns 1 and 3 use FAST with up to 768 completion tokens. Turns 2 and 4 use REASONING with up to 1,024. Each call has a 30-second deadline and no automatic retry.
 
-The question response is stored as `pendingQuestion`. After the student answers, append `{question, answer}` to `turns`, clear `pendingQuestion`, and send the full updated snapshot for the next question. Preserve the exact submitted text and existing answers. Do not append unanswered turns or include the pending question in POST payloads. After answering turn 4, request the verdict rather than another question.
+The engine checks quote resolution, turn order, persona and repeated question text after case and punctuation normalization. Semantic repetition and depth of reasoning still require evaluation with live responses. Hosted live use requires abuse and spend controls. Client history remains an unverified snapshot even after validation.
+
+The client can store the response question as `pendingQuestion`. After the student answers, append `{question, answer}` to `turns`, clear `pendingQuestion`, and send the full updated snapshot for the next question. Preserve the exact submitted text and existing answers. After four answered turns the question endpoint returns `409`. Verdict generation is a later phase.
 
 ### Errors
 
@@ -101,7 +103,7 @@ The question response is stored as `pendingQuestion`. After the student answers,
 | 409 | INVALID_SESSION_STATE | Question after four answers, verdict before four answers, or illegal lifecycle transition |
 | 413 | PAYLOAD_TOO_LARGE | Raw request body exceeds 128 KiB |
 | 415 | UNSUPPORTED_MEDIA_TYPE | Unsupported Content-Type |
-| 429 | RATE_LIMITED | Future configured abuse/spend control rejected request |
+| 429 | RATE_LIMITED | Upstream provider rate limit |
 | 502 | AI_OUTPUT_INVALID | Provider output fails structural/contextual validation |
 | 503 | AI_UNAVAILABLE | Provider missing/unconfigured or temporarily unavailable |
 | 504 | AI_TIMEOUT | Provider exceeded bounded deadline |
@@ -135,7 +137,7 @@ Error response, HTTP 404:
 }
 ```
 
-Complete mock JSON for **all four endpoint responses**, the follow-up request/response and the four-turn verdict request/response is in [api-examples.json](./api-examples.json). The mock `campus-booking` ID belongs to the examples. Use `/api/challenges` to discover IDs in the running server catalog. For the proposed POST endpoints, inject these typed payloads into the Frontend's mock layer.
+Complete mock JSON for **all four endpoint responses**, the follow-up request/response and the four-turn verdict request/response is in [api-examples.json](./api-examples.json). The mock `campus-booking` ID belongs to the examples. Use `/api/challenges` to discover IDs in the running server catalog. Use the provided verdict fixture when a Frontend mock needs a verdict.
 
 ```ts
 import examples from "../../docs/api-examples.json"; // Adjust relative path to your mock file.
@@ -152,6 +154,34 @@ if (!response.ok) throw new Error("Invalid mock response");
 const payload: QuestionResponse = response.value;
 // Render payload.question and label payload.mode === "mock" as Simulated AI.
 ```
+
+### Manual War Room smoke test in PowerShell
+
+Start the app on loopback with the process explicitly set to mock mode in a dedicated PowerShell window:
+
+```powershell
+$env:AI_MODE = 'mock'
+npm run dev -- --hostname 127.0.0.1 --port 3204
+```
+
+From a second PowerShell window, generate the first question and pass it back with an answer:
+
+```powershell
+$url = 'http://127.0.0.1:3204/api/arena/question'
+$request = @{
+  sessionId = 'war-room-demo'
+  challengeId = 'campus-room-pilot'
+  submission = 'We expect to reduce room conflicts by 50%.'
+  turns = @()
+}
+$first = Invoke-RestMethod -Uri $url -Method Post -ContentType 'application/json' -Body ($request | ConvertTo-Json -Depth 10)
+$first | ConvertTo-Json -Depth 10
+$request.turns = @(@{ question = $first.question; answer = 'We will measure successful bookings.' })
+$followUp = Invoke-RestMethod -Uri $url -Method Post -ContentType 'application/json' -Body ($request | ConvertTo-Json -Depth 10)
+$followUp | ConvertTo-Json -Depth 10
+```
+
+Expect `mode: "mock"` and turn 2 with `followUpToTurn: 1`. Its quote should be `We will measure successful bookings.` and the question should ask about the denominator. Change that answer to `We did not verify club participation.` and send the second request again to compare. Stop the server and close its dedicated PowerShell window when finished.
 
 ## Session lifecycle
 
@@ -179,4 +209,4 @@ In the mock: evidence `2/5 × 60 = 24`; feasibility `3/5 × 40 = 24`; total **48
 
 ## Verification scope
 
-`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers repository validation and calls the GET handlers directly to check their JSON responses. Both suites run under the existing Node + tsx test command. The proposed POST handlers, raw-stream size/content-type handling, rate/spend limits, live follow-up quality and verdict concurrency remain future work.
+`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers repository validation and GET handlers. `tests/war-room.test.tsx` covers the question handler, mock progression, contrasting answers, transport limits and provider failures using stubs. Rate and spend controls, live follow-up quality and verdict generation remain future work.
