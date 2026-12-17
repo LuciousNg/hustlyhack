@@ -1,0 +1,546 @@
+{
+  "challengeListResponse": {
+    "challenges": [
+      {
+        "id": "campus-booking",
+        "title": "Campus booking rehearsal",
+        "description": "Design a small booking pilot for a campus club.",
+        "domain": "product",
+        "difficulty": "beginner",
+        "durationMinutes": 30,
+        "context": "A simulated campus club needs a way to rehearse room booking decisions.",
+        "expectedOutput": [
+          "A text proposal describing the pilot and its validation plan."
+        ],
+        "constraints": [
+          "Use synthetic schedules. Do not collect personal data."
+        ],
+        "source": {
+          "title": "BE-01 synthetic contract example",
+          "kind": "synthetic",
+          "rights": "synthetic",
+          "rightsNote": "Original synthetic example for contract testing; not a real contest brief."
+        },
+        "rubric": {
+          "status": "simulation",
+          "criteria": [
+            {
+              "id": "evidence",
+              "name": "Evidence",
+              "description": "Support the pilot assumptions.",
+              "weight": 60,
+              "scale": {
+                "min": 0,
+                "max": 5
+              },
+              "levels": [
+                {
+                  "score": 0,
+                  "description": "No support."
+                },
+                {
+                  "score": 3,
+                  "description": "Testable assumptions with partial support."
+                },
+                {
+                  "score": 5,
+                  "description": "Relevant supplied evidence and clear limits."
+                }
+              ]
+            },
+            {
+              "id": "feasibility",
+              "name": "Feasibility",
+              "description": "Define a bounded implementation plan.",
+              "weight": 40,
+              "scale": {
+                "min": 0,
+                "max": 5
+              },
+              "levels": [
+                {
+                  "score": 0,
+                  "description": "No implementation plan."
+                },
+                {
+                  "score": 3,
+                  "description": "A bounded plan with unresolved details."
+                },
+                {
+                  "score": 5,
+                  "description": "A concrete plan with supplied validation evidence."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "challengeDetailResponse": {
+    "challenge": {
+      "id": "campus-booking",
+      "title": "Campus booking rehearsal",
+      "description": "Design a small booking pilot for a campus club.",
+      "domain": "product",
+      "difficulty": "beginner",
+      "durationMinutes": 30,
+      "context": "A simulated campus club needs a way to rehearse room booking decisions.",
+      "expectedOutput": [
+        "A text proposal describing the pilot and its validation plan."
+      ],
+      "constraints": [
+        "Use synthetic schedules. Do not collect personal data."
+      ],
+      "source": {
+        "title": "BE-01 synthetic contract example",
+        "kind": "synthetic",
+        "rights": "synthetic",
+        "rightsNote": "Original synthetic example for contract testing; not a real contest brief."
+      },
+      "rubric": {
+        "status": "simulation",
+        "criteria": [
+          {
+            "id": "evidence",
+            "name": "Evidence",
+            "description": "Support the pilot assumptions.",
+            "weight": 60,
+            "scale": {
+              "min": 0,
+              "max": 5
+            },
+            "levels": [
+              {
+                "score": 0,
+                "description": "No support."
+              },
+              {
+                "score": 3,
+                "description": "Testable assumptions with partial support."
+              },
+              {
+                "score": 5,
+                "description": "Relevant supplied evidence and clear limits."
+              }
+            ]
+          },
+          {
+            "id": "feasibility",
+            "name": "Feasibility",
+            "description": "Define a bounded implementation plan.",
+            "weight": 40,
+            "scale": {
+              "min": 0,
+              "max": 5
+            },
+            "levels": [
+              {
+                "score": 0,
+                "description": "No implementation plan."
+              },
+              {
+                "score": 3,
+                "description": "A bounded plan with unresolved details."
+              },
+              {
+                "score": 5,
+                "description": "A concrete plan with supplied validation evidence."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "questionRequest": {
+    "sessionId": "demo-session-01",
+    "challengeId": "campus-booking",
+    "submission": "We will test a campus booking prototype with 20 volunteers.",
+    "turns": []
+  },
+  "questionResponse": {
+    "sessionId": "demo-session-01",
+    "challengeId": "campus-booking",
+    "mode": "mock",
+    "question": {
+      "turn": 1,
+      "persona": "investor",
+      "question": "What evidence supports recruiting 20 volunteers for this pilot?",
+      "evidence": {
+        "source": "submission",
+        "start": 45,
+        "end": 58,
+        "quote": "20 volunteers"
+      },
+      "intent": "Check the basis of the pilot recruitment assumption."
+    }
+  },
+  "followUpRequest": {
+    "sessionId": "demo-session-01",
+    "challengeId": "campus-booking",
+    "submission": "We will test a campus booking prototype with 20 volunteers.",
+    "turns": [
+      {
+        "question": {
+          "turn": 1,
+          "persona": "investor",
+          "question": "What evidence supports recruiting 20 volunteers for this pilot?",
+          "evidence": {
+            "source": "submission",
+            "start": 45,
+            "end": 58,
+            "quote": "20 volunteers"
+          },
+          "intent": "Check the basis of the pilot recruitment assumption."
+        },
+        "answer": "We have not recruited volunteers yet."
+      }
+    ]
+  },
+  "followUpResponse": {
+    "sessionId": "demo-session-01",
+    "challengeId": "campus-booking",
+    "mode": "mock",
+    "question": {
+      "turn": 2,
+      "persona": "investor",
+      "question": "You have not recruited volunteers yet. How will you test the recruitment assumption?",
+      "evidence": {
+        "source": "answer",
+        "turn": 1,
+        "start": 0,
+        "end": 37,
+        "quote": "We have not recruited volunteers yet."
+      },
+      "intent": "Follow up on the missing recruitment evidence.",
+      "followUpToTurn": 1
+    }
+  },
+  "verdictRequest": {
+    "sessionId": "demo-session-01",
+    "challengeId": "campus-booking",
+    "submission": "We will test a campus booking prototype with 20 volunteers.",
+    "turns": [
+      {
+        "question": {
+          "turn": 1,
+          "persona": "investor",
+          "question": "What evidence supports recruiting 20 volunteers for this pilot?",
+          "evidence": {
+            "source": "submission",
+            "start": 45,
+            "end": 58,
+            "quote": "20 volunteers"
+          },
+          "intent": "Check the basis of the pilot recruitment assumption."
+        },
+        "answer": "We have not recruited volunteers yet."
+      },
+      {
+        "question": {
+          "turn": 2,
+          "persona": "investor",
+          "question": "You have not recruited volunteers yet. How will you test the recruitment assumption?",
+          "evidence": {
+            "source": "answer",
+            "turn": 1,
+            "start": 0,
+            "end": 37,
+            "quote": "We have not recruited volunteers yet."
+          },
+          "intent": "Follow up on the missing recruitment evidence.",
+          "followUpToTurn": 1
+        },
+        "answer": "We will ask a campus club for permission to invite volunteers."
+      },
+      {
+        "question": {
+          "turn": 3,
+          "persona": "skeptic",
+          "question": "What observation would make you reconsider the booking prototype?",
+          "evidence": {
+            "source": "submission",
+            "start": 15,
+            "end": 39,
+            "quote": "campus booking prototype"
+          },
+          "intent": "Check whether the proposal can be falsified."
+        },
+        "answer": "The pilot measures whether volunteers complete one booking."
+      },
+      {
+        "question": {
+          "turn": 4,
+          "persona": "technical_judge",
+          "question": "Which part of this prototype will you implement and verify first?",
+          "evidence": {
+            "source": "submission",
+            "start": 15,
+            "end": 39,
+            "quote": "campus booking prototype"
+          },
+          "intent": "Check implementation scope and feasibility."
+        },
+        "answer": "The prototype will use synthetic schedules and no personal data."
+      }
+    ]
+  },
+  "verdictResponse": {
+    "sessionId": "demo-session-01",
+    "challengeId": "campus-booking",
+    "mode": "mock",
+    "verdict": {
+      "criteria": [
+        {
+          "criterionId": "evidence",
+          "score": 2,
+          "rationale": "The pilot size is stated, but recruitment has not happened.",
+          "evidence": {
+            "kind": "observed",
+            "references": [
+              {
+                "source": "answer",
+                "turn": 1,
+                "start": 0,
+                "end": 37,
+                "quote": "We have not recruited volunteers yet."
+              }
+            ]
+          }
+        },
+        {
+          "criterionId": "feasibility",
+          "score": 3,
+          "rationale": "A prototype is proposed; implementation details remain insufficient.",
+          "evidence": {
+            "kind": "observed",
+            "references": [
+              {
+                "source": "submission",
+                "start": 15,
+                "end": 39,
+                "quote": "campus booking prototype"
+              }
+            ]
+          }
+        }
+      ],
+      "totalScore": 48,
+      "strengths": [
+        "The proposal limits the pilot to a campus setting."
+      ],
+      "gaps": [
+        "Recruitment assumptions remain untested."
+      ],
+      "confidence": "low",
+      "limitations": [
+        "Synthetic practice only; no external facts or real recruitment results were verified."
+      ],
+      "highlights": [
+        {
+          "source": "answer",
+          "turn": 1,
+          "start": 0,
+          "end": 37,
+          "quote": "We have not recruited volunteers yet."
+        }
+      ],
+      "actions": [
+        {
+          "priority": 1,
+          "action": "Define a measurable recruitment test before recruiting.",
+          "criterionIds": [
+            "evidence"
+          ]
+        },
+        {
+          "priority": 2,
+          "action": "Specify a single booking flow and its success condition.",
+          "criterionIds": [
+            "feasibility"
+          ]
+        },
+        {
+          "priority": 3,
+          "action": "List what evidence would invalidate the pilot assumption.",
+          "criterionIds": [
+            "evidence"
+          ]
+        }
+      ],
+      "notice": "AI-assisted practice, not an official contest result."
+    }
+  },
+  "readySession": {
+    "id": "demo-session-01",
+    "challengeId": "campus-booking",
+    "state": "ready",
+    "startedAt": null,
+    "expiresAt": null,
+    "submission": null,
+    "turns": [],
+    "pendingQuestion": null,
+    "verdict": null
+  },
+  "completedSession": {
+    "id": "demo-session-01",
+    "challengeId": "campus-booking",
+    "state": "completed",
+    "startedAt": "2026-12-17T02:00:00.000Z",
+    "expiresAt": "2026-12-17T02:30:00.000Z",
+    "submission": "We will test a campus booking prototype with 20 volunteers.",
+    "turns": [
+      {
+        "question": {
+          "turn": 1,
+          "persona": "investor",
+          "question": "What evidence supports recruiting 20 volunteers for this pilot?",
+          "evidence": {
+            "source": "submission",
+            "start": 45,
+            "end": 58,
+            "quote": "20 volunteers"
+          },
+          "intent": "Check the basis of the pilot recruitment assumption."
+        },
+        "answer": "We have not recruited volunteers yet."
+      },
+      {
+        "question": {
+          "turn": 2,
+          "persona": "investor",
+          "question": "You have not recruited volunteers yet. How will you test the recruitment assumption?",
+          "evidence": {
+            "source": "answer",
+            "turn": 1,
+            "start": 0,
+            "end": 37,
+            "quote": "We have not recruited volunteers yet."
+          },
+          "intent": "Follow up on the missing recruitment evidence.",
+          "followUpToTurn": 1
+        },
+        "answer": "We will ask a campus club for permission to invite volunteers."
+      },
+      {
+        "question": {
+          "turn": 3,
+          "persona": "skeptic",
+          "question": "What observation would make you reconsider the booking prototype?",
+          "evidence": {
+            "source": "submission",
+            "start": 15,
+            "end": 39,
+            "quote": "campus booking prototype"
+          },
+          "intent": "Check whether the proposal can be falsified."
+        },
+        "answer": "The pilot measures whether volunteers complete one booking."
+      },
+      {
+        "question": {
+          "turn": 4,
+          "persona": "technical_judge",
+          "question": "Which part of this prototype will you implement and verify first?",
+          "evidence": {
+            "source": "submission",
+            "start": 15,
+            "end": 39,
+            "quote": "campus booking prototype"
+          },
+          "intent": "Check implementation scope and feasibility."
+        },
+        "answer": "The prototype will use synthetic schedules and no personal data."
+      }
+    ],
+    "pendingQuestion": null,
+    "verdict": {
+      "criteria": [
+        {
+          "criterionId": "evidence",
+          "score": 2,
+          "rationale": "The pilot size is stated, but recruitment has not happened.",
+          "evidence": {
+            "kind": "observed",
+            "references": [
+              {
+                "source": "answer",
+                "turn": 1,
+                "start": 0,
+                "end": 37,
+                "quote": "We have not recruited volunteers yet."
+              }
+            ]
+          }
+        },
+        {
+          "criterionId": "feasibility",
+          "score": 3,
+          "rationale": "A prototype is proposed; implementation details remain insufficient.",
+          "evidence": {
+            "kind": "observed",
+            "references": [
+              {
+                "source": "submission",
+                "start": 15,
+                "end": 39,
+                "quote": "campus booking prototype"
+              }
+            ]
+          }
+        }
+      ],
+      "totalScore": 48,
+      "strengths": [
+        "The proposal limits the pilot to a campus setting."
+      ],
+      "gaps": [
+        "Recruitment assumptions remain untested."
+      ],
+      "confidence": "low",
+      "limitations": [
+        "Synthetic practice only; no external facts or real recruitment results were verified."
+      ],
+      "highlights": [
+        {
+          "source": "answer",
+          "turn": 1,
+          "start": 0,
+          "end": 37,
+          "quote": "We have not recruited volunteers yet."
+        }
+      ],
+      "actions": [
+        {
+          "priority": 1,
+          "action": "Define a measurable recruitment test before recruiting.",
+          "criterionIds": [
+            "evidence"
+          ]
+        },
+        {
+          "priority": 2,
+          "action": "Specify a single booking flow and its success condition.",
+          "criterionIds": [
+            "feasibility"
+          ]
+        },
+        {
+          "priority": 3,
+          "action": "List what evidence would invalidate the pilot assumption.",
+          "criterionIds": [
+            "evidence"
+          ]
+        }
+      ],
+      "notice": "AI-assisted practice, not an official contest result."
+    }
+  },
+  "errorResponse": {
+    "error": {
+      "code": "CHALLENGE_NOT_FOUND",
+      "message": "Challenge not found."
+    }
+  }
+}

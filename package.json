@@ -12,7 +12,8 @@
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.tsx"
+    "test": "node --import tsx --test tests/*.test.tsx",
+    "test:e2e": "node --import tsx --test tests/e2e/backend.test.ts"
   },
   "dependencies": {
     "next": "16.5.2",

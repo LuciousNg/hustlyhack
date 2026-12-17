@@ -2,11 +2,15 @@
 
 **AI War Room — Nơi bạn được thử thách trước khi bị thử thách thật.**
 
-> Don't just compete. Train, challenge, and prove yourself.
+> Don't just compete. Train, challenge, and prove yourself!
 
 HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
 
-**Status:** P1 application scaffold. The home (`/`) and Arena entry (`/arena`) pages provide working navigation and an honest empty state. Challenge catalog, sprint, War Room, AI integration and verdict features remain planned. No deployment or live AI is implemented.
+**Status:** The home (`/`) and Arena entry (`/arena`) provide navigation and an empty state. The server provides the challenge catalog, War Room questions and Final Verdict API. The Arena UI workflow is pending.
+
+BE-01 defines the shared domain types, validators and API contracts. BE-02 serves the simulated challenge through `GET /api/challenges` and `GET /api/challenges/[id]`. BE-04 adds `POST /api/arena/question` for grounded questions and follow-ups. BE-06 exposes the BE-05 rubric engine through `POST /api/arena/verdict` after four answered turns. Follow the [PowerShell walkthrough](./docs/api-contract.md#manual-final-verdict-smoke-test-in-powershell) to test the full server flow with simulated AI.
+
+BE-07 adds process-local request limits, bounded AI concurrency and short duplicate suppression to both Arena POST routes. See the [security configuration and public deployment requirements](./docs/security.md).
 
 ## Problem
 
@@ -40,7 +44,7 @@ The MVP prioritizes one high-quality challenge, three distinct judge personas, a
 
 ## Proposed architecture
 
-The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server; static export is not configured. API handlers and the AI adapter below are planned boundaries, not implemented services.
+The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server. Both AI endpoints use the server-side adapter described in [the provider configuration and test guide](./docs/ai-provider.md).
 
 - Next.js App Router + TypeScript + React 19+ (compatible with the selected Next.js release) + Tailwind CSS.
 - Astryx is the preferred component-library candidate, conditional on a small integration gate; accessible React + Tailwind is the fallback without changing the backend.
@@ -74,7 +78,7 @@ The design system is documented during frontend setup. UI work must preserve ser
 
 ### Actual repository layout
 
-The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`, generated `.next/`, `next-env.d.ts` and TypeScript build caches are omitted below. Existing `.gitkeep` files are preserved, including in directories now containing source files.
+The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`, generated `.next/`, `next-env.d.ts` and TypeScript build caches are omitted below. `.gitkeep` files retain directories without trackable content. `src/app/arena/.gitkeep` is also retained because BE-01.1 excludes changes to Frontend-owned directories.
 
 ```text
 .
@@ -96,7 +100,20 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   ├── layout.tsx
 │   │   ├── page.tsx
 │   │   ├── api/
-│   │   │   └── .gitkeep
+│   │   │   ├── arena/
+│   │   │   │   ├── json-body.ts
+│   │   │   │   ├── protected-route.ts
+│   │   │   │   ├── protection.ts
+│   │   │   │   ├── question/
+│   │   │   │   │   ├── handler.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── verdict/
+│   │   │   │       ├── handler.ts
+│   │   │   │       └── route.ts
+│   │   │   └── challenges/
+│   │   │       ├── [id]/route.ts
+│   │   │       ├── errors.ts
+│   │   │       └── route.ts
 │   │   └── arena/
 │   │       ├── .gitkeep
 │   │       └── page.tsx
@@ -110,22 +127,52 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── hooks/
 │   │   └── .gitkeep
 │   ├── lib/
-│   │   └── ai/
-│   │       └── .gitkeep
+│   │   ├── ai/
+│   │   │   ├── anthropic.ts
+│   │   │   ├── index.ts
+│   │   │   ├── provider.ts
+│   │   │   ├── provider-error.ts
+│   │   │   └── provider-response.ts
+│   │   ├── challenge-repository.ts
+│   │   ├── evaluation/
+│   │   │   ├── engine.ts
+│   │   │   ├── index.ts
+│   │   │   └── prompt.ts
+│   │   └── war-room/
+│   │       ├── engine.ts
+│   │       └── prompt.ts
 │   ├── contracts/
-│   │   └── .gitkeep
+│   │   ├── arena-api.ts
+│   │   └── arena-validation.ts
 │   ├── data/
-│   │   └── .gitkeep
+│   │   └── challenges.ts
 │   └── types/
-│       └── .gitkeep
+│       └── arena.ts
 ├── public/
 │   └── .gitkeep
 ├── tests/
-│   ├── .gitkeep
-│   └── scaffold.test.tsx
+│   ├── ai-provider.test.tsx
+│   ├── anthropic-provider.test.tsx
+│   ├── arena-contracts.test.tsx
+│   ├── arena-protection.test.tsx
+│   ├── challenges.test.tsx
+│   ├── e2e/
+│   │   ├── backend.test.ts
+│   │   └── production-server.ts
+│   ├── evaluation.test.tsx
+│   ├── scaffold.test.tsx
+│   ├── verdict-api.test.tsx
+│   └── war-room.test.tsx
 └── docs/
+    ├── ai-provider.md
+    ├── api-contract.md
+    ├── api-examples.json
+    ├── backend-testing.md
+    ├── evaluation.md
     ├── HACK@HUSTLY-Booklet.pdf
-    └── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
+    ├── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
+    ├── security.md
+    └── verdict-http-example.json
 ```
 
 ### Directory responsibilities and ownership
@@ -142,8 +189,9 @@ These boundaries apply to the shared scaffold and future implementation. Root la
 | `src/components/ui/` | Shared UI primitives within the chosen design system | Frontend |
 | `src/features/arena/` | Arena workflow UI and client session state | Frontend |
 | `src/hooks/` | Reusable React hooks | Frontend |
-| `src/lib/` | Supporting modules; currently only the AI boundary is reserved | Coordinate additions outside `ai/` |
+| `src/lib/` | Supporting modules, including the Backend challenge repository | Coordinate new shared modules |
 | `src/lib/ai/` | Server-only AI adapter, fixed prompts and provider transport | Backend |
+| `src/lib/evaluation/` | Server-only rubric evaluation with canonical scoring and evidence checks | Backend |
 | `src/contracts/` | Provider-independent API request/response schemas and associated types | Shared |
 | `src/data/` | Canonical server-owned synthetic or authorized challenge fixtures | Backend |
 | `src/types/` | Shared types that are not API contracts; avoid duplicating contract types | Shared |
@@ -185,17 +233,26 @@ npm run dev
 
 On Windows PowerShell, replace the copy command with `Copy-Item .env.example .env.local`. Copy only if `.env.local` does not already exist; preserve existing values. Open [Home](http://localhost:3000) and [Arena](http://localhost:3000/arena), or use the URL printed by the server if the port differs. Both routes have working navigation.
 
-`.env.local` is ignored by Git; `.env.example` contains empty placeholders and `AI_MODE=mock`. No environment variables are consumed by the P1 shell, and no credentials are required to run it. These names reserve the future server-side configuration:
+`.env.local` is ignored by Git. The example selects `AI_MODE=mock`, which needs no credentials. These settings are read only when server code creates an AI provider. The app shell and challenge GET handlers run without AI configuration.
 
 | Variable | Purpose |
 | --- | --- |
+| AI_MODE | Explicit `live` or `mock`. The example selects `mock` |
+| AI_PROVIDER | `openai-compatible` (default when omitted) or `anthropic` in live mode |
 | AI_API_KEY | Server-only provider credential; never use a NEXT_PUBLIC_ prefix |
-| AI_BASE_URL | Optional provider endpoint if the selected API supports configuration |
+| AI_BASE_URL | Required in live mode. Use the compatible HTTPS base before `/chat/completions`, or `https://api.anthropic.com` for native Messages |
 | AI_MODEL_FAST | Provider's valid economical/fast model ID |
 | AI_MODEL_REASONING | Provider's valid evaluation/deep reasoning model ID; can match fast model |
-| AI_MODE | Reserved live/mock selection; defaults to mock in the example. Neither AI mode is implemented in P1 |
+| AI_REASONING_EFFORT_FAST | Optional FAST effort. Both documented profiles use `low` |
+| AI_REASONING_EFFORT_REASONING | Optional REASONING effort. Both documented profiles use `medium` |
+| AI_TIMEOUT_FAST_MS | Optional FAST provider deadline, 1,000–120,000 ms. Default 30,000 ms |
+| AI_TIMEOUT_REASONING_MS | Optional REASONING provider deadline, 1,000–120,000 ms. Default 30,000 ms |
 
-Model IDs and endpoint must be verified with the provider. Do not put actual credentials in this README, .env.example, Git, frontend code or screenshots.
+For an approved local live test, set `AI_TIMEOUT_FAST_MS=60000` and `AI_TIMEOUT_REASONING_MS=90000` in `.env.local` and restart. These values let the server wait longer for a response. Inference speed stays the same, and longer waits can keep generation slots occupied. Verify that the client, ingress and host allow the full request duration. [Timeout policy](./docs/ai-provider.md#timeout-policy)
+
+Use the [AI provider configuration guide](./docs/ai-provider.md) for the Gemini profile and the native Anthropic profile with `claude-haiku-5-5` for FAST and `claude-sonnet-5-5` for REASONING. Real credentials belong in the local server environment.
+
+With the dev server running, request `/api/challenges` and `/api/challenges/campus-room-pilot` to inspect the catalog and the 35-minute Campus Room Booking Pilot brief. Both routes return the complete challenge, including the simulation rubric and provenance. The catalog uses local fixtures and needs no credentials.
 
 ### Verify and run production locally
 
@@ -204,12 +261,15 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run test:e2e
 npm run start
 ```
 
 `typecheck` runs `next typegen` before `tsc --noEmit`, so route types are available on a fresh checkout. Run build/type generation sequentially; they share generated files in `.next/`. `start` requires a successful build and uses port 3000 by default; stop the dev server first or pass `-- --port 3001`.
 
-`npm test` uses Node's real test runner with `tsx` to render the synchronous shell components through React DOM Server. Three smoke tests check route links, accessible navigation and truthful empty/scaffold states. These are component smoke checks, not an end-to-end browser suite or proof of AI inference. Future provider tests must use mocks by default; live smoke tests require synthetic inputs and controlled cost.
+`npm test` uses Node's test runner with `tsx`. Shell smoke tests render through React DOM Server. Backend tests cover contracts, challenge routes, War Room turns, rubric scoring and verdict responses. The verdict integration suite completes four mock turns and separately verifies a nonzero weighted total using a stubbed provider transport. Live evaluation quality requires a separate smoke test with synthetic inputs and controlled cost.
+
+After each production build, `npm run test:e2e` checks all four Backend routes over HTTP on isolated loopback servers in mock mode. The [Backend testing guide](./docs/backend-testing.md) includes a PowerShell walkthrough, failure coverage and Frontend integration requirements.
 
 Manual check: open `/`, follow **Open Arena**, verify the empty state, follow **Return home**, and repeat through header links. Tab from the top to verify **Skip to content** and visible link focus. Check a narrow viewport for wrapping and overflow. Public deployment and provider spend controls remain later work.
 

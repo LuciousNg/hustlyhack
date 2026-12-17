@@ -1,0 +1,150 @@
+{
+  "request": {
+    "sessionId": "verdict-api-demo",
+    "challengeId": "campus-room-pilot",
+    "submission": "We expect to reduce room conflicts by 50%.",
+    "turns": [
+      {
+        "question": {
+          "turn": 1,
+          "persona": "investor",
+          "question": "What evidence would justify investing pilot resources in the claim “We expect to reduce room conflicts by 50%.”?",
+          "evidence": {
+            "source": "submission",
+            "start": 0,
+            "end": 42,
+            "quote": "We expect to reduce room conflicts by 50%."
+          },
+          "intent": "Simulated question to probe a submission claim."
+        },
+        "answer": "We will measure successful bookings."
+      },
+      {
+        "question": {
+          "turn": 2,
+          "persona": "investor",
+          "question": "What denominator would make the measurement in “We will measure successful bookings.” comparable across weeks?",
+          "evidence": {
+            "source": "answer",
+            "turn": 1,
+            "start": 0,
+            "end": 36,
+            "quote": "We will measure successful bookings."
+          },
+          "intent": "Simulated question to probe the latest answer.",
+          "followUpToTurn": 1
+        },
+        "answer": "We will compare completed requests with all requests."
+      },
+      {
+        "question": {
+          "turn": 3,
+          "persona": "skeptic",
+          "question": "What result would make you reconsider the assumption in “We will compare completed requests with all requests.”?",
+          "evidence": {
+            "source": "answer",
+            "turn": 2,
+            "start": 0,
+            "end": 53,
+            "quote": "We will compare completed requests with all requests."
+          },
+          "intent": "Simulated question to probe the latest answer.",
+          "followUpToTurn": 2
+        },
+        "answer": "We would investigate changes in demand across weeks."
+      },
+      {
+        "question": {
+          "turn": 4,
+          "persona": "technical_judge",
+          "question": "What fallback would you use if the approach in “We would investigate changes in demand across weeks.” fails during the pilot?",
+          "evidence": {
+            "source": "answer",
+            "turn": 3,
+            "start": 0,
+            "end": 52,
+            "quote": "We would investigate changes in demand across weeks."
+          },
+          "intent": "Simulated question to probe the latest answer.",
+          "followUpToTurn": 3
+        },
+        "answer": "We would switch to the manual room spreadsheet."
+      }
+    ]
+  },
+  "response": {
+    "sessionId": "verdict-api-demo",
+    "challengeId": "campus-room-pilot",
+    "mode": "mock",
+    "verdict": {
+      "criteria": [
+        {
+          "criterionId": "problem-and-evidence",
+          "score": 0,
+          "rationale": "Simulated placeholder score. The submission has not been graded for this criterion.",
+          "evidence": {
+            "kind": "missing",
+            "reason": "Mock mode does not assess evidence for criterion scores."
+          }
+        },
+        {
+          "criterionId": "feasibility",
+          "score": 0,
+          "rationale": "Simulated placeholder score. The submission has not been graded for this criterion.",
+          "evidence": {
+            "kind": "missing",
+            "reason": "Mock mode does not assess evidence for criterion scores."
+          }
+        },
+        {
+          "criterionId": "measurement-and-decision",
+          "score": 0,
+          "rationale": "Simulated placeholder score. The submission has not been graded for this criterion.",
+          "evidence": {
+            "kind": "missing",
+            "reason": "Mock mode does not assess evidence for criterion scores."
+          }
+        }
+      ],
+      "strengths": [],
+      "gaps": [],
+      "confidence": "low",
+      "limitations": [
+        "Simulated AI. Scores demonstrate the format only and do not assess the student."
+      ],
+      "highlights": [
+        {
+          "source": "submission",
+          "start": 0,
+          "end": 42,
+          "quote": "We expect to reduce room conflicts by 50%."
+        }
+      ],
+      "actions": [
+        {
+          "priority": 1,
+          "action": "Identify a claim that needs support for Problem and evidence.",
+          "criterionIds": [
+            "problem-and-evidence"
+          ]
+        },
+        {
+          "priority": 2,
+          "action": "Describe a way to test an assumption for Feasibility and safeguards.",
+          "criterionIds": [
+            "feasibility"
+          ]
+        },
+        {
+          "priority": 3,
+          "action": "Write down a decision rule that relates to Measurement and decision.",
+          "criterionIds": [
+            "measurement-and-decision"
+          ]
+        }
+      ],
+      "totalScore": 0,
+      "notice": "AI-assisted practice, not an official contest result."
+    }
+  }
+}
