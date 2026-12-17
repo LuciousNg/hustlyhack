@@ -5,6 +5,7 @@ import { handleQuestion } from "../src/app/api/arena/question/handler";
 import { handleVerdict } from "../src/app/api/arena/verdict/handler";
 import type { QuestionRequest } from "../src/contracts/arena-api";
 import { validateGeneratedQuestion, validateVerdictRequest } from "../src/contracts/arena-validation";
+import { resolveQuestionEvidence } from "../src/lib/ai/evidence-resolution";
 import { validationDiagnostics } from "../src/lib/ai/output-diagnostics";
 import { questionOutputSchema } from "../src/lib/ai/output-schema";
 import { createAiProvider } from "../src/lib/ai/provider";
@@ -75,7 +76,7 @@ test("question diagnostics identify wrong persona and turn, missing fields, and 
   }
 });
 
-test("question diagnostics distinguish absent quotes, wrong UTF-16 offsets and missing answer references", async (t) => {
+test("question diagnostics distinguish absent and ambiguous quotes and missing answer references", async (t) => {
   const log = t.mock.method(console, "info", () => {});
   const quote = "PRIVATE_SUBMISSION";
   const start = initial.submission.indexOf(quote);
@@ -84,23 +85,26 @@ test("question diagnostics distinguish absent quotes, wrong UTF-16 offsets and m
   assert.ok("type" in schema && schema.type === "object");
   const projectedEvidence = schema.properties.evidence;
   assert.ok("type" in projectedEvidence && projectedEvidence.type === "object");
-  const projectedStart = projectedEvidence.properties.start;
-  assert.ok("type" in projectedStart && projectedStart.type === "integer");
-  assert.ok(start - 1 >= projectedStart.minimum && start - 1 <= projectedStart.maximum);
-  for (const [evidence, category, rule] of [
-    [{ source: "submission", start, end, quote: "PRIVATE_FABRICATED" }, "EVIDENCE_QUOTE_NOT_FOUND", "evidence_quote"],
-    // A code-point index is inside the schema's numeric bounds but points one UTF-16 unit early.
-    [{ source: "submission", start: start - 1, end: end - 1, quote }, "EVIDENCE_OFFSET_MISMATCH", "evidence_utf16_offset"],
-    [{ source: "answer", turn: 1, start, end, quote }, "EVIDENCE_REFERENCE_INVALID", "evidence_reference"],
+  assert.deepEqual(projectedEvidence.required, ["source", "quote"]);
+  for (const [input, evidence, category, rule, path] of [
+    [initial, { source: "submission", quote: "PRIVATE_FABRICATED" }, "EVIDENCE_QUOTE_NOT_FOUND", "evidence_quote", "question.evidence.quote"],
+    [{ ...initial, submission: initial.submission.repeat(2) }, { source: "submission", quote }, "EVIDENCE_QUOTE_AMBIGUOUS", "evidence_quote_ambiguous", "question.evidence.quote"],
+    [initial, { source: "answer", turn: 1, quote }, "EVIDENCE_REFERENCE_INVALID", "evidence_reference", "question.evidence.turn"],
   ] as const) {
-    await expectOutputError(await handleQuestion(post("question", initial), (fixture) => liveStub({ ...fixture(), evidence })));
+    await expectOutputError(await handleQuestion(post("question", input), (fixture) => liveStub({ ...fixture(), evidence })));
     const [provider] = logs(log.mock.calls.slice(-2));
-    assert.deepEqual(provider.outputValidation, [{ stage: "domain_validation", category, rule, path: "question.evidence" }]);
+    assert.deepEqual(provider.outputValidation, [{ stage: "domain_validation", category, rule, path }]);
   }
   const good = await handleQuestion(post("question", initial), (fixture) => liveStub({
-    ...fixture(), evidence: { source: "submission", start, end, quote },
+    ...fixture(), evidence: { source: "submission", quote },
   }));
   assert.equal(good.status, 200);
+  const { question } = await good.json();
+  assert.deepEqual(question.evidence, { source: "submission", start, end, quote });
+  // An offset counted in code points is still invalid at the public boundary.
+  const wrong = validateGeneratedQuestion({ ...question, evidence: { ...question.evidence, start: start - 1, end: end - 1 } }, initial);
+  assert.ok(!wrong.ok);
+  assert.equal(wrong.issues[0].rule, "evidence_utf16_offset");
 });
 
 test("War Room rejects a grounded reference to an older answer and logs the latest-answer rule", async (t) => {
@@ -108,8 +112,9 @@ test("War Room rejects a grounded reference to an older answer and logs the late
   const input = { ...completed.value, turns: completed.value.turns.slice(0, 2) };
   const quote = input.turns[0].answer;
   await expectOutputError(await handleQuestion(post("question", input), (fixture) => {
-    const output = { ...fixture(), followUpToTurn: 1, evidence: { source: "answer", turn: 1, start: 0, end: quote.length, quote } };
-    assert.ok(validateGeneratedQuestion(output, input).ok);
+    const output = { ...fixture(), followUpToTurn: 1, evidence: { source: "answer", turn: 1, quote } };
+    const resolved = resolveQuestionEvidence(output, input);
+    assert.ok(resolved.ok && validateGeneratedQuestion(resolved.value, input).ok);
     return liveStub(output);
   }));
   const [provider] = logs(log.mock.calls);

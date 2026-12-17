@@ -131,6 +131,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── lib/
 │   │   ├── ai/
 │   │   │   ├── anthropic.ts
+│   │   │   ├── evidence-resolution.ts
 │   │   │   ├── gemini.ts
 │   │   │   ├── index.ts
 │   │   │   ├── output-diagnostics.ts
@@ -169,6 +170,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   ├── backend.test.ts
 │   │   └── production-server.ts
 │   ├── evaluation.test.tsx
+│   ├── evidence-resolution.test.tsx
 │   ├── gemini-provider.test.tsx
 │   ├── scaffold.test.tsx
 │   ├── verdict-api.test.tsx

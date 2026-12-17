@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { validateQuestionResponse, validateVerdictResponse } from "../src/contracts/arena-validation";
 import type { QuestionRequest } from "../src/contracts/arena-api";
+import { evidenceDraft } from "../src/lib/ai/evidence-resolution";
 import type { OutputSchema } from "../src/lib/ai/output-schema";
 import { createAiProvider, type GenerationRequest } from "../src/lib/ai/provider";
 import { AiProviderError } from "../src/lib/ai/provider-error";
@@ -234,9 +235,9 @@ test("Gemini projects question and verdict drafts consistently through a complet
     const draft = fixture();
     return stub({
       ...draft, criteria: draft.criteria.map((criterion, i) => i === 0 ? {
-        ...criterion, score: 1, evidence: { kind: "observed", references: [input.turns[0].question.evidence] },
+        ...criterion, score: 1, evidence: { kind: "observed", references: [evidenceDraft(input.turns[0].question.evidence)] },
       } : criterion),
-      highlights: [input.turns[0].question.evidence, input.turns[1].question.evidence],
+      highlights: [evidenceDraft(input.turns[0].question.evidence), evidenceDraft(input.turns[1].question.evidence)],
     });
   });
   assert.ok(verdict.ok && validateVerdictResponse(verdict.value, input, catalog).ok);

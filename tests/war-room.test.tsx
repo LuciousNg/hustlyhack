@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { handleQuestion } from "../src/app/api/arena/question/handler";
 import { LIMITS, TURN_PERSONAS, type QuestionRequest, type QuestionResponse } from "../src/contracts/arena-api";
 import { validateApiErrorResponse, validateQuestionRequest, validateQuestionResponse } from "../src/contracts/arena-validation";
+import { evidenceDraft, type QuestionDraft } from "../src/lib/ai/evidence-resolution";
 import { createAiProvider } from "../src/lib/ai/provider";
 import { getChallengeRepository } from "../src/lib/challenge-repository";
 import type { QuestionProviderFactory } from "../src/lib/war-room/engine";
@@ -117,13 +118,18 @@ test("invalid, unknown, oversized and client override fields are rejected before
 
 test("response validator rejects a fabricated quote, incorrect offsets, wrong persona and repeated questions", async () => {
   const first = (await success(await handleQuestion(post(initial), useMock), initial)).question;
+  const wrongOffset = { ...first, evidence: { ...first.evidence, end: first.evidence.end - 1 } };
+  const corrupt = { sessionId: initial.sessionId, challengeId: initial.challengeId, mode: "mock", question: wrongOffset };
+  assert.ok(!validateQuestionResponse(corrupt, initial, catalog).ok);
+  await failure(await handleQuestion(post(addAnswer(initial, wrongOffset, "We count bookings.")),
+    () => assert.fail("Invalid client offsets reached the provider")), 400, "VALIDATION_ERROR");
   const request = addAnswer(initial, first, "We count completed bookings.");
   for (const modify of [
-    (q: JudgeQuestion) => ({ ...q, evidence: { ...q.evidence, quote: "fabricated" } }),
-    (q: JudgeQuestion) => ({ ...q, evidence: { ...q.evidence, end: q.evidence.end - 1 } }),
-    (q: JudgeQuestion) => ({ ...q, persona: "technical_judge" }),
-    (q: JudgeQuestion) => ({ ...q, question: first.question.toUpperCase().replace(/\?/g, " !") }),
-    (q: JudgeQuestion) => ({ ...q, evidence: first.evidence }),
+    (q: QuestionDraft) => ({ ...q, evidence: { ...q.evidence, quote: "fabricated" } }),
+    (q: QuestionDraft) => ({ ...q, evidence: { ...q.evidence, end: 1 } }),
+    (q: QuestionDraft) => ({ ...q, persona: "technical_judge" }),
+    (q: QuestionDraft) => ({ ...q, question: first.question.toUpperCase().replace(/\?/g, " !") }),
+    (q: QuestionDraft) => ({ ...q, evidence: evidenceDraft(first.evidence) }),
   ]) {
     await failure(await handleQuestion(post(request), (fixture) => createAiProvider({
       env: { AI_MODE: "mock" }, mock: { output: modify(fixture()) },
@@ -131,7 +137,7 @@ test("response validator rejects a fabricated quote, incorrect offsets, wrong pe
   }
   const validSecond = (await success(await handleQuestion(post(request), useMock), request)).question;
   const third = addAnswer(request, validSecond, "We compare the same rooms each week.");
-  const staleEvidence = { ...validSecond.evidence };
+  const staleEvidence = evidenceDraft(validSecond.evidence);
   await failure(await handleQuestion(post(third), (fixture) => createAiProvider({
     env: { AI_MODE: "mock" }, mock: { output: { ...fixture(), followUpToTurn: 1, evidence: staleEvidence } },
   })), 502, "AI_OUTPUT_INVALID");

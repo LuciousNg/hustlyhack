@@ -3,13 +3,13 @@ import { test } from "node:test";
 import examples from "../docs/api-examples.json";
 import { PRACTICE_NOTICE, type VerdictRequest } from "../src/contracts/arena-api";
 import {
-  finalizeGeneratedVerdict, validateVerdictRequest, validateVerdictResponse, type VerdictDraft,
+  finalizeGeneratedVerdict, validateVerdictRequest, validateVerdictResponse,
 } from "../src/contracts/arena-validation";
+import { evidenceDraft, resolveVerdictEvidence, type AiVerdictDraft, type EvidenceDraft } from "../src/lib/ai/evidence-resolution";
 import { createAiProvider } from "../src/lib/ai/provider";
 import { AiProviderError } from "../src/lib/ai/provider-error";
 import { createChallengeRepository, getChallengeRepository } from "../src/lib/challenge-repository";
 import { evaluateSession, type EvaluationProviderFactory } from "../src/lib/evaluation/engine";
-import type { EvidenceReference } from "../src/types/arena";
 
 const catalog = getChallengeRepository().listChallenges();
 const challenge = getChallengeRepository().findChallenge("campus-room-pilot")!;
@@ -17,12 +17,12 @@ const checked = validateVerdictRequest({ ...examples.verdictRequest, challengeId
 assert.ok(checked.ok);
 const request = checked.value;
 
-function draftFor(input: VerdictRequest = request): VerdictDraft {
-  const answerEvidence = (turn: number): EvidenceReference => {
+function draftFor(input: VerdictRequest = request): AiVerdictDraft {
+  const answerEvidence = (turn: number): EvidenceDraft => {
     const quote = input.turns[turn - 1].answer;
-    return { source: "answer", turn, start: 0, end: quote.length, quote };
+    return { source: "answer", turn, quote };
   };
-  const references = [[input.turns[0].question.evidence, answerEvidence(1)], [answerEvidence(4)], [answerEvidence(3)]];
+  const references = [[evidenceDraft(input.turns[0].question.evidence), answerEvidence(1)], [answerEvidence(4)], [answerEvidence(3)]];
   return {
     criteria: challenge.rubric.criteria.map(({ id }, index) => ({
       criterionId: id,
@@ -134,7 +134,9 @@ test("invalid rubric weights fail both catalog loading and verdict finalization"
   const invalid = structuredClone(challenge);
   invalid.rubric.criteria[0].weight--;
   assert.throws(() => createChallengeRepository([invalid]), /Invalid challenge catalog/);
-  assert.equal(finalizeGeneratedVerdict(draftFor(), invalid, request).ok, false);
+  const resolved = resolveVerdictEvidence(draftFor(), request);
+  assert.ok(resolved.ok);
+  assert.equal(finalizeGeneratedVerdict(resolved.value, invalid, request).ok, false);
 });
 
 test("rejects missing, duplicate and unknown criteria, non-finite and out-of-scale scores, and AI-owned totals or weights", async () => {
@@ -159,7 +161,7 @@ test("rejects altered evidence, wrong offsets, and unavailable answer sources", 
   const [reference] = draft.highlights;
   for (const invalid of [
     { ...reference, quote: "invented" },
-    { ...reference, end: reference.end - 1 },
+    { ...reference, end: 1 },
     { ...reference, turn: 5 },
     { ...reference, source: "external" },
   ]) {
@@ -167,6 +169,12 @@ test("rejects altered evidence, wrong offsets, and unavailable answer sources", 
     const criteria = draft.criteria.map((criterion) => ({ ...criterion, evidence: { kind: "observed", references: [invalid] } }));
     await assert.rejects(evaluateSession(request, "examining", mockOutput({ ...draft, criteria })), adapterError("AI_OUTPUT_INVALID", 502));
   }
+  const accepted = await evaluateSession(request, "examining", mockOutput(draft));
+  assert.ok(accepted.ok);
+  const verdict = accepted.value.verdict;
+  const [highlight] = verdict.highlights;
+  const wrongOffset = { ...verdict, highlights: [{ ...highlight, end: highlight.end - 1 }] };
+  assert.ok(!validateVerdictResponse({ ...accepted.value, verdict: wrongOffset }, request, catalog).ok);
 });
 
 test("explicit missing evidence is accepted while invalid improvement actions are rejected", async () => {

@@ -113,7 +113,7 @@ OpenAI-compatible responses require a single completed assistant choice with `fi
 
 Gemini Native requests `responseMimeType: "application/json"` and sends `responseJsonSchema` for the War Room question and Final Verdict drafts. The projections reuse domain types and limits, bind the question to the current turn and persona, and use canonical rubric IDs and criterion counts in the verdict. They omit the v1 envelope, total score and practice notice. The provider accepts one candidate with `finishReason: "STOP"`, concatenates visible text parts, discards thinking parts, and rejects blocked, empty, malformed or truncated output. [Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output) · [GenerateContent reference](https://ai.google.dev/api/generate-content)
 
-OpenAI-compatible and Anthropic use prompt instructions to request JSON. All three live transports parse JSON strictly and use the same domain validators for evidence, rubric coverage and criterion score bounds. The scoring engine computes the total and sets the practice notice.
+OpenAI-compatible and Anthropic use prompt instructions to request JSON. All three live transports and mock mode use the same evidence draft. A citation contains `source` and `quote`, plus a one-based `turn` for answer evidence. The Backend rejects supplied offsets on the draft, resolves a unique exact occurrence in the selected source, and computes UTF-16 `start` and `end` before the existing domain validators run. The scoring engine computes the total and sets the practice notice.
 
 The shared adapter caps the engine output target at 8,192 tokens, history at 16 entries, serialized payload at 128 KiB and response body at 256 KiB. A failed generation returns the sanitized BE-01 error for that attempt. Both HTTP routes apply the [Arena protections](./security.md) before invoking generation.
 
@@ -137,17 +137,17 @@ Find `ai_provider_request` by its server-generated `requestId`. The same ID appe
 | `provider_envelope` | Transport could not extract completed visible text | `PROVIDER_ENVELOPE_INVALID`, `PROVIDER_OUTPUT_BLOCKED`, `PROVIDER_OUTPUT_TRUNCATED` |
 | `output_json` | Visible text could not be parsed as JSON | `JSON_INVALID` |
 | `output_shape` | Parsed object failed validation of required fields, types, enums, lengths or bounds | `REQUIRED_FIELD_MISSING`, `FIELD_TYPE_INVALID`, `ENUM_INVALID` |
-| `domain_validation` | The draft conflicts with canonical turn order, grounded evidence, follow-up or scoring rules | `PERSONA_MISMATCH`, `EVIDENCE_QUOTE_NOT_FOUND`, `EVIDENCE_OFFSET_MISMATCH`, `FOLLOW_UP_REFERENCE_INVALID`, `RUBRIC_CRITERION_INVALID`, `SCORE_OUT_OF_RANGE` |
+| `domain_validation` | The draft conflicts with canonical turn order, grounded evidence, follow-up or scoring rules | `PERSONA_MISMATCH`, `EVIDENCE_QUOTE_NOT_FOUND`, `EVIDENCE_QUOTE_AMBIGUOUS`, `FOLLOW_UP_REFERENCE_INVALID`, `RUBRIC_CRITERION_INVALID`, `SCORE_OUT_OF_RANGE` |
 | `response_envelope` | The verdict handler rejected the assembled v1 response | `SESSION_ID_MISMATCH`, `CHALLENGE_ID_MISMATCH` |
 
-An upstream non-2xx or network failure uses the existing transport error code. An upstream 200 with `outputValidation` in the log indicates a failure during response reading or validation. For example, a quote that exists in the selected source but fails the exact UTF-16 slice check produces this entry in `outputValidation`:
+An upstream non-2xx or network failure uses the existing transport error code. An upstream 200 with `outputValidation` in the log indicates a failure during response reading or validation. A quote that occurs more than once in the selected source produces this entry in `outputValidation`:
 
 ```json
 {
   "stage": "domain_validation",
-  "category": "EVIDENCE_OFFSET_MISMATCH",
-  "rule": "evidence_utf16_offset",
-  "path": "question.evidence"
+  "category": "EVIDENCE_QUOTE_AMBIGUOUS",
+  "rule": "evidence_quote_ambiguous",
+  "path": "question.evidence.quote"
 }
 ```
 
@@ -163,7 +163,7 @@ The adapter logs up to eight diagnostics from known rules. It limits paths to re
 | Verdict | Canonical criterion ID enum and count, common upper score bound based on the largest scale, and priority range 1–5 | Exact rubric coverage with distinct IDs, the score range for each individual criterion, and action priorities matching array order |
 | Public response | Only generated draft fields. No session or challenge ID, mode, total score, or practice notice. | The server attaches envelope identity and mode, computes the weighted total and attaches the notice. The verdict route validates the assembled response. |
 
-The projection is sent to Gemini with the request. The server parses the result and runs its existing validators. The schema cannot check whether an evidence quote exists in the actual submission or whether UTF-16 offsets select it. Verdict action order and score-to-criterion relationships are enforced by the backend. BE-08.5C changes diagnostics only. The BE-08.5B output was unavailable for inspection, so the original failing rule remains unknown. [Gemini structured output constraints](https://ai.google.dev/gemini-api/docs/structured-output#limitations)
+The projection is sent to Gemini with the request. The server resolves each draft quote with case-sensitive, contiguous matching in the exact submission or selected answer. It preserves whitespace, punctuation and Unicode representation. It rejects no match and multiple matches, including overlapping occurrences. JavaScript string indices give the zero-based UTF-16 offsets, and the existing validators still verify the exact slice. Verdict action order and score-to-criterion relationships are enforced by the Backend. BE-08.5F identified an AI-supplied offset mismatch. The new draft removes that responsibility from the model. Live behavior after this change has yet to be measured. [Gemini structured output constraints](https://ai.google.dev/gemini-api/docs/structured-output#limitations)
 
 ## Timeout policy
 

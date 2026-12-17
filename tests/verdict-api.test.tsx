@@ -8,8 +8,8 @@ import { GET as listChallenges } from "../src/app/api/challenges/route";
 import { LIMITS, PRACTICE_NOTICE, type VerdictRequest } from "../src/contracts/arena-api";
 import {
   calculateWeightedTotal, validateQuestionResponse, validateVerdictRequest, validateVerdictResponse,
-  type VerdictDraft,
 } from "../src/contracts/arena-validation";
+import { evidenceDraft, type AiVerdictDraft } from "../src/lib/ai/evidence-resolution";
 import { createAiProvider } from "../src/lib/ai/provider";
 import { getChallengeRepository } from "../src/lib/challenge-repository";
 import { evaluateSession, type EvaluationProviderFactory } from "../src/lib/evaluation/engine";
@@ -127,8 +127,8 @@ const stubEnv = {
   AI_MODE: "live", AI_API_KEY: "PRIVATE-test-key", AI_BASE_URL: "https://provider.example/v1",
   AI_MODEL_FAST: "fast-stub", AI_MODEL_REASONING: "reasoning-stub",
 };
-const evidence = completed.turns[0].question.evidence;
-const scoredDraft: VerdictDraft = {
+const evidence = evidenceDraft(completed.turns[0].question.evidence);
+const scoredDraft: AiVerdictDraft = {
   criteria: challenge.rubric.criteria.map(({ id }, index) => ({
     criterionId: id, score: [4, 3, 2][index], rationale: "The pilot size is explicit, but the plan still needs validation.",
     evidence: { kind: "observed", references: [evidence] },

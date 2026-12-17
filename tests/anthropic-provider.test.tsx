@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { QuestionRequest } from "../src/contracts/arena-api";
+import { evidenceDraft } from "../src/lib/ai/evidence-resolution";
 import { validateQuestionResponse, validateVerdictResponse } from "../src/contracts/arena-validation";
 import { createAiProvider, type GenerationRequest } from "../src/lib/ai/provider";
 import { AiProviderError } from "../src/lib/ai/provider-error";
@@ -272,7 +273,7 @@ test("the War Room and verdict engines accept Anthropic output and retain canoni
     const draft = fixture();
     return stubOutput({ ...draft, criteria: draft.criteria.map((criterion, index) => ({
       ...criterion, score: [4, 3, 2][index], rationale: "The stated pilot hypothesis still needs measurement.",
-      evidence: { kind: "observed", references: [input.turns[0].question.evidence] },
+      evidence: { kind: "observed", references: [evidenceDraft(input.turns[0].question.evidence)] },
     })) });
   });
   assert.ok(outcome.ok);

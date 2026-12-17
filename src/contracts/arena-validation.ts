@@ -12,7 +12,7 @@ import {
 export type ValidationRule =
   | "required_field" | "field_type" | "unexpected_field" | "text_bounds" | "number_bounds" | "array_bounds"
   | "allowed_value" | "id_format" | "turn_order" | "persona_order" | "evidence_source" | "evidence_range"
-  | "evidence_reference" | "evidence_reference_shape" | "evidence_quote" | "evidence_utf16_offset" | "follow_up_reference" | "latest_answer"
+  | "evidence_reference" | "evidence_reference_shape" | "evidence_quote" | "evidence_quote_ambiguous" | "evidence_utf16_offset" | "follow_up_reference" | "latest_answer"
   | "question_normalization" | "duplicate_question" | "criterion_coverage" | "criterion_score" | "criterion_score_bounds" | "action_criteria"
   | "session_identity" | "challenge_identity" | "weighted_total" | "practice_notice";
 export type ValidationIssue = { path: string; message: string; rule?: ValidationRule };
@@ -362,7 +362,7 @@ function verdictContext(v: FinalVerdict, challenge: Challenge, request: VerdictR
   if (total !== undefined && v.totalScore !== total) issue(issues, "verdict.totalScore", "Total differs from deterministic application score.", "weighted_total");
 }
 
-/** Finalize a provider draft after the caller has validated the request against the canonical catalog. */
+/** Finalize a draft with resolved evidence after the caller has validated the request against the canonical catalog. */
 export function finalizeGeneratedVerdict(input: unknown, challenge: Challenge, request: VerdictRequest): ValidationResult<FinalVerdict> {
   const issues: Issues = [];
   verdictShape(input, issues, true);

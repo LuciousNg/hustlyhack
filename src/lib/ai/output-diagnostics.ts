@@ -20,6 +20,7 @@ const DOMAIN_RULES = {
   persona_order: "PERSONA_MISMATCH",
   evidence_reference: "EVIDENCE_REFERENCE_INVALID",
   evidence_quote: "EVIDENCE_QUOTE_NOT_FOUND",
+  evidence_quote_ambiguous: "EVIDENCE_QUOTE_AMBIGUOUS",
   evidence_utf16_offset: "EVIDENCE_OFFSET_MISMATCH",
   follow_up_reference: "FOLLOW_UP_REFERENCE_INVALID",
   latest_answer: "FOLLOW_UP_REFERENCE_INVALID",

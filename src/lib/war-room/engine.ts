@@ -3,11 +3,12 @@ import type { Challenge, JudgeQuestion } from "@/types/arena";
 import type { AiMode, QuestionRequest, QuestionResponse } from "@/contracts/arena-api";
 import { validateGeneratedQuestion } from "@/contracts/arena-validation";
 import type { AiProvider, GenerationControl, ModelPurpose } from "@/lib/ai/provider";
+import { resolveQuestionEvidence, type QuestionDraft } from "@/lib/ai/evidence-resolution";
 import { AiProviderError } from "@/lib/ai/provider-error";
 import { questionOutputSchema } from "@/lib/ai/output-schema";
 import { buildQuestionPrompt } from "./prompt";
 
-export type QuestionProviderFactory = (mockQuestion: () => JudgeQuestion) => AiProvider;
+export type QuestionProviderFactory = (mockQuestion: () => QuestionDraft) => AiProvider;
 
 export interface QuestionPerformance {
   promptConstructionMs?: number;
@@ -23,10 +24,10 @@ function comparable(question: string) {
   return question.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}\p{M}]/gu, "");
 }
 
-function mockQuestion(prompt: ReturnType<typeof buildQuestionPrompt>): JudgeQuestion {
+function mockQuestion(prompt: ReturnType<typeof buildQuestionPrompt>): QuestionDraft {
   const { turn, persona, evidenceHint } = prompt;
   const followUp = evidenceHint.source === "answer";
-  const quote = `“${evidenceHint.quote}”`;
+  const quote = `“${Array.from(evidenceHint.quote).slice(0, 100).join("")}”`;
   const question = [
     `What evidence would justify investing pilot resources in the claim ${quote}?`,
     /measure|metric|count|success|rate|đo|tỷ lệ|số lượt/i.test(evidenceHint.quote)
@@ -76,7 +77,9 @@ export async function generateQuestion(
       validate(output) {
         const validationStarted = performance.now();
         try {
-          const checked = validateGeneratedQuestion(output, request);
+          const resolved = resolveQuestionEvidence(output, request);
+          if (!resolved.ok) return resolved;
+          const checked = validateGeneratedQuestion(resolved.value, request);
           if (!checked.ok) return checked;
           const { question, evidence, followUpToTurn } = checked.value;
           const normalized = comparable(question);
