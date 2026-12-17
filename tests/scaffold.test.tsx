@@ -12,10 +12,10 @@ test("home offers a real Arena destination and discloses scaffold limitations", 
   assert.match(html, /not implemented yet/);
 });
 
-test("Arena renders an honest empty state with a route back home", () => {
+test("Arena renders the challenge catalog and discloses that AI is not active", () => {
   const html = renderToStaticMarkup(<ArenaPage />);
   assert.match(html, /<h1\b[^>]*>Arena<\/h1>/);
-  assert.match(html, /No challenges available yet/);
+  assert.match(html, /Campus Surplus Meal Redistribution/);
   assert.match(html, /does not run AI/);
   assert.match(html, /href="\/"/);
 });
