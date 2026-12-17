@@ -53,8 +53,10 @@ export async function handleQuestion(
     if (!prepared.ok) {
       response = errorResponse(prepared.code);
     } else {
-      response = await generate(prepared.request, async () => {
-        const body = await generateQuestion(prepared.request, prepared.challenge, makeProvider, timing, requestId);
+      response = await generate(prepared.request, async (takeRetry) => {
+        const body = await generateQuestion(prepared.request, prepared.challenge, makeProvider, timing, requestId, {
+          signal: request.signal, takeRetry,
+        });
         return Response.json(body, { headers: { "Cache-Control": "no-store" } });
       });
     }

@@ -1,6 +1,6 @@
 import type { VerdictRequest, VerdictResponse } from "@/contracts/arena-api";
 import { finalizeGeneratedVerdict, validateVerdictRequest, type ValidationResult, type VerdictDraft } from "@/contracts/arena-validation";
-import type { AiProvider } from "@/lib/ai/provider";
+import type { AiProvider, GenerationControl } from "@/lib/ai/provider";
 import { AiProviderError } from "@/lib/ai/provider-error";
 import { verdictOutputSchema } from "@/lib/ai/output-schema";
 import { getChallengeRepository } from "@/lib/challenge-repository";
@@ -42,6 +42,7 @@ export async function evaluateSession(
   state: SessionState,
   makeProvider: EvaluationProviderFactory,
   requestId?: string,
+  control?: GenerationControl,
 ): Promise<ValidationResult<VerdictResponse>> {
   const catalog = getChallengeRepository().listChallenges();
   const checked = validateVerdictRequest(input, catalog);
@@ -65,6 +66,7 @@ export async function evaluateSession(
     maxOutputTokens: 3072,
     outputSchema: verdictOutputSchema(challenge.rubric),
     requestId,
+    control,
     task: { kind: "verdict" },
     validate: (output) => finalizeGeneratedVerdict(output, challenge, request),
   });

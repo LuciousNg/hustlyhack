@@ -133,10 +133,12 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   │   ├── anthropic.ts
 │   │   │   ├── gemini.ts
 │   │   │   ├── index.ts
+│   │   │   ├── output-diagnostics.ts
 │   │   │   ├── output-schema.ts
 │   │   │   ├── provider.ts
 │   │   │   ├── provider-error.ts
-│   │   │   └── provider-response.ts
+│   │   │   ├── provider-response.ts
+│   │   │   └── retry-policy.ts
 │   │   ├── challenge-repository.ts
 │   │   ├── evaluation/
 │   │   │   ├── engine.ts
@@ -155,7 +157,9 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 ├── public/
 │   └── .gitkeep
 ├── tests/
+│   ├── ai-output-diagnostics.test.tsx
 │   ├── ai-provider.test.tsx
+│   ├── ai-retry.test.tsx
 │   ├── ai-timeout.test.tsx
 │   ├── anthropic-provider.test.tsx
 │   ├── arena-contracts.test.tsx
@@ -256,6 +260,9 @@ On Windows PowerShell(or Terminal), replace the copy command with `Copy-Item .en
 | AI_REASONING_EFFORT_REASONING | Optional REASONING effort. Supported levels depend on the provider and model |
 | AI_TIMEOUT_FAST_MS | Optional FAST provider deadline, 1,000–120,000 ms. Default 30,000 ms |
 | AI_TIMEOUT_REASONING_MS | Optional REASONING provider deadline, 1,000–120,000 ms. Default 30,000 ms |
+| AI_MAX_RETRIES | Default `0`. Set `1` to permit one retry after a direct Google Gemini Native HTTP 503 |
+
+Both attempts and the backoff share the original provider deadline. The retry spends an additional unit from the process-local `AI_MAX_GENERATIONS_PER_HOUR` allowance and may incur additional provider charges. Invalid JSON, validation failures and invalid evidence are returned as errors. The provider may still be unavailable after a retry. [Retry policy](./docs/ai-provider.md#retry-policy)
 
 For an approved local live test, set `AI_TIMEOUT_FAST_MS=60000` and `AI_TIMEOUT_REASONING_MS=90000` in `.env.local` and restart. These values let the server wait longer for a response. Inference speed stays the same, and longer waits can keep generation slots occupied. Verify that the client, ingress and host allow the full request duration. [Timeout policy](./docs/ai-provider.md#timeout-policy)
 

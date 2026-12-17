@@ -3,11 +3,12 @@ import { ERROR_STATUS, type ApiErrorResponse, type VerdictRequest, type VerdictR
 import { validateVerdictRequest, validateVerdictResponse, type ValidationResult } from "@/contracts/arena-validation";
 import { AiProviderError } from "@/lib/ai/provider-error";
 import { validationDiagnostics } from "@/lib/ai/output-diagnostics";
+import type { GenerationControl } from "@/lib/ai/provider";
 import { getChallengeRepository } from "@/lib/challenge-repository";
 import { readArenaJson } from "../json-body";
 import { ArenaLimitError, runGeneration, type GenerateArenaResponse } from "../protection";
 
-type Evaluate = (input: VerdictRequest, state: "examining", requestId: string) => Promise<ValidationResult<VerdictResponse>>;
+type Evaluate = (input: VerdictRequest, state: "examining", requestId: string, control: GenerationControl) => Promise<ValidationResult<VerdictResponse>>;
 
 const messages = {
   UNSUPPORTED_MEDIA_TYPE: "Send the request as application/json.",
@@ -41,9 +42,9 @@ export async function handleVerdict(
     const checked = validateVerdictRequest(payload.json, catalog);
     if (!checked.ok) return errorResponse(checked.code);
 
-    return await generate(checked.value, async () => {
+    return await generate(checked.value, async (takeRetry) => {
       // The contract carries an answered snapshot. Four validated turns qualify it to enter evaluation.
-      const evaluation = await evaluate(checked.value, "examining", requestId);
+      const evaluation = await evaluate(checked.value, "examining", requestId, { signal: request.signal, takeRetry });
       if (!evaluation.ok) return errorResponse(evaluation.code);
 
       const response = validateVerdictResponse(evaluation.value, checked.value, catalog);

@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer";
 import type { Challenge, JudgeQuestion } from "@/types/arena";
 import type { AiMode, QuestionRequest, QuestionResponse } from "@/contracts/arena-api";
 import { validateGeneratedQuestion } from "@/contracts/arena-validation";
-import type { AiProvider, ModelPurpose } from "@/lib/ai/provider";
+import type { AiProvider, GenerationControl, ModelPurpose } from "@/lib/ai/provider";
 import { AiProviderError } from "@/lib/ai/provider-error";
 import { questionOutputSchema } from "@/lib/ai/output-schema";
 import { buildQuestionPrompt } from "./prompt";
@@ -48,6 +48,7 @@ export async function generateQuestion(
   makeProvider: QuestionProviderFactory,
   timing: QuestionPerformance,
   requestId?: string,
+  control?: GenerationControl,
 ): Promise<QuestionResponse> {
   const promptStarted = performance.now();
   const prompt = buildQuestionPrompt(challenge, request);
@@ -70,6 +71,7 @@ export async function generateQuestion(
       maxOutputTokens: purpose === "fast" ? 640 : 1024,
       outputSchema,
       requestId,
+      control,
       task: { kind: "question", turn: prompt.turn },
       validate(output) {
         const validationStarted = performance.now();

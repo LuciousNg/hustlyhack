@@ -9,8 +9,11 @@ import { validationDiagnostics, type OutputDiagnostic } from "./output-diagnosti
 import type { OutputSchema } from "./output-schema";
 import { AiProviderError, type AiFailure } from "./provider-error";
 import { object, parseJson, readResponse } from "./provider-response";
+import { configuredRetries, MIN_RETRY_ATTEMPT_MS, retryDelay, retryTiming } from "./retry-policy";
 
 export type ModelPurpose = "fast" | "reasoning";
+
+export type GenerationControl = { signal?: AbortSignal; takeRetry?: () => boolean };
 
 export interface GenerationRequest<T> {
   purpose: ModelPurpose;
@@ -22,6 +25,7 @@ export interface GenerationRequest<T> {
   outputSchema?: OutputSchema;
   requestId?: string;
   task?: { kind: "question"; turn: number } | { kind: "verdict" };
+  control?: GenerationControl;
   validate: (output: unknown) => { ok: true; value: T } | { ok: false; issues?: readonly ValidationIssue[] };
 }
 
@@ -39,6 +43,7 @@ type ProviderOptions = {
   env?: Readonly<Record<string, string | undefined>>;
   fetch?: typeof fetch;
   mock?: { output: unknown } | { failure: AiFailure };
+  timing?: Partial<typeof retryTiming>;
 };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -91,6 +96,8 @@ function liveConfig(env: NonNullable<ProviderOptions["env"]>) {
     provider,
     key,
     transport,
+    retryEnabled: configuredRetries(env.AI_MAX_RETRIES) === 1 &&
+      provider === "gemini-native" && env.AI_GEMINI_AUTH_MODE === "google-api-key",
     models: { fast, reasoning },
     timeouts: {
       fast: configuredTimeout(env.AI_TIMEOUT_FAST_MS),
@@ -195,7 +202,7 @@ function responseFailure(status: number, anthropic: boolean): AiFailure {
   return "unavailable";
 }
 
-export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }: ProviderOptions = {}): AiProvider {
+export function createAiProvider({ env = processEnv, fetch: send = fetch, mock, timing }: ProviderOptions = {}): AiProvider {
   if (env.AI_MODE === "mock") {
     return {
       mode: "mock",
@@ -225,7 +232,8 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
     };
   }
   if (env.AI_MODE !== "live") throw new AiProviderError("configuration");
-  const { provider, key, transport, models, efforts, timeouts } = liveConfig(env);
+  const { provider, key, transport, models, efforts, timeouts, retryEnabled } = liveConfig(env);
+  const { now, wallNow, random, wait } = { ...retryTiming, ...timing };
   const isAnthropic = provider === "anthropic";
 
   return {
@@ -242,7 +250,16 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
       if (Buffer.byteLength(body) > LIMITS.bodyBytes) throw new AiProviderError("request");
 
       const controller = new AbortController();
-      const started = performance.now();
+      const signal = request.control?.signal ? AbortSignal.any([controller.signal, request.control.signal]) : controller.signal;
+      const started = now();
+      const remaining = () => timeoutMs - (now() - started);
+      const round = (ms: number) => Math.round(ms * 100) / 100;
+      const remainingMs = () => round(Math.max(0, remaining()));
+      const timedOut = () => controller.signal.aborted || remaining() <= 0;
+      const attempts: { attempt: number; upstreamStatus: number | null; remainingMs: number }[] = [];
+      let retryEligibility: "not_503" | "disabled" | "eligible" | null = null;
+      let retryOutcome: "no_budget" | "insufficient_deadline" | "waiting" | "cancelled" | "timed_out" | "succeeded" | "failed" | null = null;
+      let retryDelayMs: number | null = null;
       let headersReceived: number | undefined;
       let bodyReadMs: number | undefined;
       let upstreamStatus: number | undefined;
@@ -251,21 +268,59 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
       let outputValidation: readonly OutputDiagnostic[] | undefined;
       let outputStep: OutputDiagnostic | undefined;
       const timer = setTimeout(() => controller.abort(), timeoutMs);
+      function assertActive() {
+        if (timedOut()) throw new AiProviderError("timeout");
+        signal.throwIfAborted();
+      }
+      async function sendAttempt() {
+        assertActive();
+        upstreamStatus = undefined;
+        headersReceived = undefined;
+        const attempt = { attempt: attempts.length + 1, upstreamStatus: null as number | null, remainingMs: remainingMs() };
+        attempts.push(attempt);
+        try {
+          const response = await send(transport.endpoint(model), {
+            method: "POST",
+            headers: { ...transport.headers, "Content-Type": "application/json", Accept: "application/json" },
+            body,
+            signal,
+            redirect: "error",
+            cache: "no-store",
+          });
+          headersReceived = now();
+          upstreamStatus = attempt.upstreamStatus = response.status;
+          assertActive();
+          return response;
+        } finally {
+          attempt.remainingMs = remainingMs();
+        }
+      }
       try {
-        const response = await send(transport.endpoint(model), {
-          method: "POST",
-          headers: { ...transport.headers, "Content-Type": "application/json", Accept: "application/json" },
-          body,
-          signal: controller.signal,
-          redirect: "error",
-          cache: "no-store",
-        });
-        headersReceived = performance.now();
-        upstreamStatus = response.status;
+        let response = await sendAttempt();
+        retryEligibility = response.status !== 503 ? "not_503" : retryEnabled ? "eligible" : "disabled";
+        if (retryEligibility === "eligible") {
+          const takeRetry = request.control?.takeRetry;
+          const delay = retryDelay(response.headers.get("Retry-After"), wallNow(), random());
+          if (!takeRetry) retryOutcome = "no_budget";
+          else if (delay + MIN_RETRY_ATTEMPT_MS > remaining()) retryOutcome = "insufficient_deadline";
+          else {
+            // Discard the first error body without forwarding its content or holding the stream during backoff.
+            void response.body?.cancel().catch(() => {});
+            retryDelayMs = delay;
+            retryOutcome = "waiting";
+            await wait(delay, signal);
+            assertActive();
+            if (remaining() < MIN_RETRY_ATTEMPT_MS) retryOutcome = "insufficient_deadline";
+            else if (!takeRetry()) retryOutcome = "no_budget";
+            else response = await sendAttempt();
+          }
+        }
         if (!response.ok) throw new AiProviderError(responseFailure(response.status, isAnthropic));
+        const bodyStarted = now();
         outputStep = { stage: "provider_body", category: "PROVIDER_BODY_INVALID", rule: "read_provider_body" };
         const responseBody = await readResponse(response);
-        bodyReadMs = performance.now() - headersReceived;
+        bodyReadMs = now() - bodyStarted;
+        assertActive();
         outputStep = { stage: "provider_json", category: "JSON_INVALID", rule: "parse_provider_json" };
         const envelope = parseJson(responseBody);
         if (isAnthropic) usage = anthropicUsage(envelope);
@@ -276,15 +331,17 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
         const output = parseJson(text);
         return { mode: "live", value: checkOutput(request, output) };
       } catch (error) {
-        const failure = controller.signal.aborted ? new AiProviderError("timeout")
-          : error instanceof AiProviderError ? error : new AiProviderError("unavailable");
+        const failure = timedOut() ? new AiProviderError("timeout")
+          : signal.aborted ? new AiProviderError("unavailable")
+            : error instanceof AiProviderError ? error : new AiProviderError("unavailable");
         errorCode = failure.code;
         if (errorCode === "AI_OUTPUT_INVALID") outputValidation = failure.outputValidation ?? (outputStep ? [outputStep] : undefined);
         throw failure;
       } finally {
+        if (retryOutcome === "waiting") retryOutcome = timedOut() ? "timed_out" : signal.aborted ? "cancelled"
+          : errorCode ? "failed" : "succeeded";
         clearTimeout(timer);
         controller.abort();
-        const round = (ms: number) => Math.round(ms * 100) / 100;
         console.info(JSON.stringify({
           event: "ai_provider_request",
           ...metadata,
@@ -295,7 +352,13 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
           upstreamStatus: upstreamStatus ?? null,
           headersMs: headersReceived === undefined ? null : round(headersReceived - started),
           bodyReadMs: bodyReadMs === undefined ? null : round(bodyReadMs),
-          providerMs: round(performance.now() - started),
+          providerMs: round(now() - started),
+          attemptCount: attempts.length,
+          attempts,
+          retryEligibility,
+          retryDelayMs,
+          retryOutcome,
+          remainingMs: remainingMs(),
           errorCode: errorCode ?? null,
           ...(outputValidation ? { outputValidation } : {}),
           usage,

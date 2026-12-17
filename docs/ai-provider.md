@@ -21,6 +21,7 @@ Copy `.env.example` to `.env.local` if no local file exists, then use the follow
 | `AI_MODEL_REASONING` | Required for live. Provider model ID for deeper follow-ups and evaluation. May equal `AI_MODEL_FAST` |
 | `AI_REASONING_EFFORT_FAST` | Optional `low`, `medium`, or `high`. Native Gemini also accepts `minimal` on supported pinned models |
 | `AI_REASONING_EFFORT_REASONING` | Same accepted levels as FAST, evaluated against the REASONING model |
+| `AI_MAX_RETRIES` | Optional `0` (default) or `1`. Applies only to direct Google Gemini Native |
 
 To switch providers, take the full profile below, set the selected provider's key in the local server environment and restart the server. A missing or blank effort lets the selected model use its default. Invalid live settings fail before transport. Keep `.env.local` Git-ignored and store credentials in server-only variables. The adapter rejects URL credentials, query strings, fragments and redirects.
 
@@ -185,6 +186,16 @@ The provider deadline covers headers and response body for all live transports. 
 The incoming body read deadline is 10 seconds, before AI generation begins. The application has no separate overall route deadline. End-to-end time includes ingress, body reading, application work and the provider wait. Mock E2E uses a 5-second HTTP client deadline inside a 45-second test budget. Earlier live diagnostics used a 35-second client deadline, which would end before either experimental provider deadline. Verify browser or API client, proxy and hosting execution limits before using a longer deadline. Hosting behavior at 60 or 90 seconds remains unverified.
 
 A longer deadline gives the upstream more time to finish. Inference speed stays the same, and users and queued requests may wait longer.
+
+## Retry policy
+
+`AI_MAX_RETRIES=0` preserves the single-attempt default. `AI_MAX_RETRIES=1` permits one retry after an HTTP 503 from the direct Google Gemini Native endpoint. Invalid values fail live configuration. XAH, OpenAI-compatible and Anthropic keep one attempt. Mock ignores live configuration and stays network-free. The adapter uses the actual upstream HTTP status. Network errors, 400/401/403/404/429/502/504, local timeouts, blocked responses, malformed JSON and invalid draft or evidence fail through the existing error paths. [Gemini retry guidance](https://ai.google.dev/gemini-api/docs/troubleshooting#retry-strategy)
+
+After an eligible 503, the adapter waits 1,000 ms plus uniformly sampled integer jitter from 0 through 500 ms. A valid `Retry-After` with a longer delay takes precedence. Both delta seconds and HTTP dates are accepted. Backoff must leave at least 1,000 ms before the original deadline for the second request and its body. The adapter checks again after waiting. The same abort signal and monotonic deadline cover both attempts and the wait. A client cancellation propagated by the server cancels the wait or in-flight fetch. [HTTP Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#name-retry-after)
+
+Both Arena routes share a process-local allowance. A generation uses one unit at admission, which preserves the existing behavior. An actual retry takes one additional unit immediately before dispatch. Exhaustion preserves the first 503. Standalone adapter callers need an explicit retry-budget callback. The concurrency slot and duplicate reservation stay active throughout both attempts and backoff. Provider charges may apply to either attempt. Local accounting neither guarantees exactly-once billing nor guarantees availability. Retry cannot correct a prompt or invalid evidence. [Arena protection](./security.md)
+
+The existing `ai_provider_request` entry keeps the same diagnostic request ID and adds attempt numbers, upstream statuses, remaining deadline, attempt count, retry eligibility, delay and outcome. `providerMs` measures the entire provider operation. `headersMs` measures from the start of the operation to the final attempt's response headers when available. Logs omit upstream error bodies and raw Retry-After headers.
 
 ## Verification and live smoke prerequisites
 
