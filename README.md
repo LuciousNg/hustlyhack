@@ -2,7 +2,7 @@
 
 **AI War Room — Nơi bạn được thử thách trước khi bị thử thách thật.**
 
-> Don't just compete. Train, challenge, and prove yourself.
+> Don't just compete. Train, challenge, and prove yourself!
 
 HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
 
