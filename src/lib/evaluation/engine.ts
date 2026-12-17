@@ -61,7 +61,6 @@ export async function evaluateSession(
     ...buildEvaluationPrompt(challenge, request),
     purpose: "reasoning",
     maxOutputTokens: 3072,
-    timeoutMs: 30_000,
     validate: (output) => finalizeGeneratedVerdict(output, challenge, request),
   });
   if (generated.mode !== provider.mode) throw new AiProviderError("output");

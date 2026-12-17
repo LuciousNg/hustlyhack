@@ -245,6 +245,10 @@ On Windows PowerShell, replace the copy command with `Copy-Item .env.example .en
 | AI_MODEL_REASONING | Provider's valid evaluation/deep reasoning model ID; can match fast model |
 | AI_REASONING_EFFORT_FAST | Optional FAST effort. Both documented profiles use `low` |
 | AI_REASONING_EFFORT_REASONING | Optional REASONING effort. Both documented profiles use `medium` |
+| AI_TIMEOUT_FAST_MS | Optional FAST provider deadline, 1,000–120,000 ms. Default 30,000 ms |
+| AI_TIMEOUT_REASONING_MS | Optional REASONING provider deadline, 1,000–120,000 ms. Default 30,000 ms |
+
+For an approved local live test, set `AI_TIMEOUT_FAST_MS=60000` and `AI_TIMEOUT_REASONING_MS=90000` in `.env.local` and restart. These values let the server wait longer for a response. Inference speed stays the same, and longer waits can keep generation slots occupied. Verify that the client, ingress and host allow the full request duration. [Timeout policy](./docs/ai-provider.md#timeout-policy)
 
 Use the [AI provider configuration guide](./docs/ai-provider.md) for the Gemini profile and the native Anthropic profile with `claude-haiku-5-5` for FAST and `claude-sonnet-5-5` for REASONING. Real credentials belong in the local server environment.
 

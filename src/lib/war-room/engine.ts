@@ -65,7 +65,6 @@ export async function generateQuestion(
       systemInstructions: prompt.systemInstructions,
       input: prompt.input,
       maxOutputTokens: purpose === "fast" ? 640 : 1024,
-      timeoutMs: 30_000,
       validate(output) {
         const validationStarted = performance.now();
         try {

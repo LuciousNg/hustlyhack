@@ -71,7 +71,7 @@ OpenAI-compatible responses require a single completed assistant choice with `fi
 
 Both transports request JSON through the prompt and parse it strictly after receipt. Domain validators remain responsible for response shape, rubric, score bounds and evidence references. The imperative validators do not expose a JSON Schema to reuse as `output_config.format`. The Anthropic profile therefore relies on post-response validation and avoids a second schema that could drift from v1. [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
 
-The shared adapter caps the engine output target at 8,192 tokens, history at 16 entries, serialized payload at 128 KiB and response body at 256 KiB. War Room and Final Verdict use a 30-second deadline covering headers and body, and `AbortSignal` cancels transport on expiry. A failed generation returns the sanitized BE-01 error for that attempt. Both HTTP routes apply the [Arena protections](./security.md) before invoking generation.
+The shared adapter caps the engine output target at 8,192 tokens, history at 16 entries, serialized payload at 128 KiB and response body at 256 KiB. A failed generation returns the sanitized BE-01 error for that attempt. Both HTTP routes apply the [Arena protections](./security.md) before invoking generation.
 
 | Event | Public code | HTTP status |
 | --- | --- | --- |
@@ -81,7 +81,29 @@ The shared adapter caps the engine output target at 8,192 tokens, history at 16 
 | Malformed, incomplete or invalid structured output | `AI_OUTPUT_INVALID` | 502 |
 | Invalid server request options or Anthropic 400/404/413/422 | `INTERNAL_ERROR` | 500 |
 
-Handlers use `AiProviderError.status` and `toResponseBody()` for the v1 error envelope. The adapter ignores raw upstream error bodies. The Anthropic `ai_provider_request` log records an allowlisted model ID, purpose, upstream status, time to headers, time to read the body, provider-call duration through local validation, sanitized error code and numeric usage when present. Logs exclude request and response content, credentials, transcript and thinking blocks. [Claude API errors](https://platform.claude.com/docs/en/api/errors)
+Handlers use `AiProviderError.status` and `toResponseBody()` for the v1 error envelope. The adapter ignores raw upstream error bodies. Both transports log `ai_provider_request` with provider, sanitized model ID, purpose, effective `timeoutMs`, upstream HTTP status, timing and sanitized error code. Anthropic usage is recorded when available. The route logs separately record the public HTTP status. Logs exclude request and response content, credentials, transcript and thinking blocks. [Claude API errors](https://platform.claude.com/docs/en/api/errors)
+
+## Timeout policy
+
+| Server variable | Applies to | Default |
+| --- | --- | ---: |
+| `AI_TIMEOUT_FAST_MS` | War Room turns 1 and 3 | 30,000 ms |
+| `AI_TIMEOUT_REASONING_MS` | War Room turns 2 and 4 and Final Verdict | 30,000 ms |
+
+Both variables accept whole decimal integers from `1000` through `120000`. Omitting a setting uses its default. An explicitly blank or invalid value fails live configuration with `503 AI_UNAVAILABLE` before any upstream request. Mock mode skips live timeout and credential configuration. Purpose selects the deadline even when both purposes share one model ID. The existing optional `timeoutMs` argument for direct server-side diagnostics remains an override with its original 1–60,000 ms bounds. The HTTP engines use the purpose policy.
+
+For a proposed local experiment, set the following in `.env.local` and restart the server.
+
+```dotenv
+AI_TIMEOUT_FAST_MS=60000
+AI_TIMEOUT_REASONING_MS=90000
+```
+
+The provider deadline covers headers and response body for both transports. The adapter aborts transport on expiry, clears the timer when the request settles and returns `504 AI_TIMEOUT` for a local deadline. Network failures retain `503 AI_UNAVAILABLE`. Admission still counts the attempt toward the existing quota. In-flight requests occupy a concurrency slot and suppress duplicates. The guard releases the slot and failed snapshot reservation when the timed-out attempt settles. A later user-initiated request remains subject to the same limits.
+
+The incoming body read deadline is 10 seconds, before AI generation begins. The application has no separate overall route deadline. End-to-end time includes ingress, body reading, application work and the provider wait. Mock E2E uses a 5-second HTTP client deadline inside a 45-second test budget. Earlier live diagnostics used a 35-second client deadline, which would end before either experimental provider deadline. Verify browser or API client, proxy and hosting execution limits before using a longer deadline. Hosting behavior at 60 or 90 seconds remains unverified.
+
+A longer deadline gives the upstream more time to finish. Inference speed stays the same, and users and queued requests may wait longer.
 
 ## Verification and live smoke prerequisites
 

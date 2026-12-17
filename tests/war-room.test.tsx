@@ -212,7 +212,8 @@ test("timing logs contain stage metrics only and omit credentials, user text and
   })), 503, "AI_UNAVAILABLE");
   await failure(await handleQuestion(post({ ...request, submission: "" }), () => assert.fail("Invalid request reached provider")), 400, "VALIDATION_ERROR");
 
-  const records = log.mock.calls.map(({ arguments: args }) => JSON.parse(String(args[0])));
+  const allRecords = log.mock.calls.map(({ arguments: args }) => JSON.parse(String(args[0])));
+  const records = allRecords.filter(({ event }) => event === "war_room_question_timing");
   assert.deepEqual(records.map(({ status }) => status), [200, 200, 503, 400]);
   assert.deepEqual(records.map(({ mode }) => mode), ["mock", "live", "live", null]);
   for (const record of records) {
@@ -223,5 +224,6 @@ test("timing logs contain stage metrics only and omit credentials, user text and
       else assert.ok(Number.isFinite(record[key]) && record[key] >= 0);
     }
   }
-  assert.doesNotMatch(JSON.stringify(log.mock.calls.map(({ arguments: args }) => args)), /private|authorization|bearer|provider\.example|campus-room-pilot|configured|Practice judge/i);
+  assert.doesNotMatch(JSON.stringify(records), /configured/i);
+  assert.doesNotMatch(JSON.stringify(allRecords), /private|authorization|bearer|provider\.example|campus-room-pilot|Practice judge/i);
 });
