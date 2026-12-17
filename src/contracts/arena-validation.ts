@@ -252,8 +252,12 @@ export function calculateWeightedTotal(rubric: Challenge["rubric"], scores: read
   return Math.round((total + Number.EPSILON) * 100) / 100;
 }
 
-function verdictShape(input: unknown, issues: Issues) {
-  const v = object(input, ["criteria", "totalScore", "strengths", "gaps", "confidence", "limitations", "highlights", "actions", "notice"], "verdict", issues);
+export type VerdictDraft = Omit<FinalVerdict, "totalScore" | "notice">;
+const VERDICT_DRAFT_FIELDS = ["criteria", "strengths", "gaps", "confidence", "limitations", "highlights", "actions"];
+
+function verdictShape(input: unknown, issues: Issues, draft = false) {
+  const fields = draft ? VERDICT_DRAFT_FIELDS : [...VERDICT_DRAFT_FIELDS, "totalScore", "notice"];
+  const v = object(input, fields, "verdict", issues);
   array(v.criteria, 1, LIMITS.criteria, "verdict.criteria", issues).forEach((item, i) => {
     const p = `verdict.criteria.${i}`;
     const c = object(item, ["criterionId", "score", "rationale", "evidence"], p, issues);
@@ -270,7 +274,6 @@ function verdictShape(input: unknown, issues: Issues) {
       text(e.reason, `${p}.evidence.reason`, issues);
     }
   });
-  number(v.totalScore, 0, 100, "verdict.totalScore", issues);
   texts(v.strengths, 0, 5, "verdict.strengths", issues);
   texts(v.gaps, 0, 5, "verdict.gaps", issues);
   choice(v.confidence, ["low", "medium", "high"], "verdict.confidence", issues);
@@ -282,12 +285,16 @@ function verdictShape(input: unknown, issues: Issues) {
     text(a.action, `verdict.actions.${i}.action`, issues);
     array(a.criterionIds, 1, LIMITS.criteria, `verdict.actions.${i}.criterionIds`, issues).forEach((c, j) => id(c, `verdict.actions.${i}.criterionIds.${j}`, issues));
   });
-  if (v.notice !== PRACTICE_NOTICE) issue(issues, "verdict.notice", "Practice notice is required.");
+  if (!draft) {
+    number(v.totalScore, 0, 100, "verdict.totalScore", issues);
+    if (v.notice !== PRACTICE_NOTICE) issue(issues, "verdict.notice", "Practice notice is required.");
+  }
 }
 
-function verdictContext(v: FinalVerdict, challenge: Challenge, request: QuestionRequest, issues: Issues) {
+function validateVerdictContext(v: VerdictDraft, challenge: Challenge, request: VerdictRequest, issues: Issues) {
+  let total: number | undefined;
   try {
-    if (v.totalScore !== calculateWeightedTotal(challenge.rubric, v.criteria)) issue(issues, "verdict.totalScore", "Total differs from deterministic application score.");
+    total = calculateWeightedTotal(challenge.rubric, v.criteria);
   } catch { issue(issues, "verdict.criteria", "Scores must cover the canonical rubric exactly and stay within its scales."); }
   const refs = [...v.highlights, ...v.criteria.flatMap((c) => c.evidence.kind === "observed" ? c.evidence.references : [])];
   refs.forEach((e, i) => { if (!evidenceResolves(e, request.submission, request.turns)) issue(issues, `verdict.references.${i}`, "Evidence does not resolve."); });
@@ -295,6 +302,25 @@ function verdictContext(v: FinalVerdict, challenge: Challenge, request: Question
   v.actions.forEach((a, i) => {
     if (new Set(a.criterionIds).size !== a.criterionIds.length || a.criterionIds.some((c) => !ids.has(c))) issue(issues, `verdict.actions.${i}.criterionIds`, "Expected distinct canonical criterion IDs.");
   });
+  return total;
+}
+
+function verdictContext(v: FinalVerdict, challenge: Challenge, request: VerdictRequest, issues: Issues) {
+  const total = validateVerdictContext(v, challenge, request, issues);
+  if (total !== undefined && v.totalScore !== total) issue(issues, "verdict.totalScore", "Total differs from deterministic application score.");
+}
+
+/** Finalize a provider draft after the caller has validated the request against the canonical catalog. */
+export function finalizeGeneratedVerdict(input: unknown, challenge: Challenge, request: VerdictRequest): ValidationResult<FinalVerdict> {
+  const issues: Issues = [];
+  verdictShape(input, issues, true);
+  if (issues.length) return { ok: false, code: "VALIDATION_ERROR", issues };
+
+  const draft = input as VerdictDraft;
+  const totalScore = validateVerdictContext(draft, challenge, request, issues);
+  if (totalScore === undefined || issues.length) return { ok: false, code: "VALIDATION_ERROR", issues };
+
+  return { ok: true, value: { ...draft, totalScore, notice: PRACTICE_NOTICE } };
 }
 
 function responseIdentity(data: Record<string, unknown>, request: QuestionRequest, issues: Issues) {

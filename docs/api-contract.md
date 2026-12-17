@@ -1,6 +1,6 @@
 # Arena API contract — BE-01, version 1
 
-Version 1 covers the challenge GET endpoints (BE-02), the War Room question endpoint (BE-04) and the proposed verdict endpoint (BE-01). The validators are dependency-free. The JSON mock examples remain separate from the local catalog.
+Version 1 covers the challenge GET endpoints (BE-02), the War Room question endpoint (BE-04) and the proposed verdict endpoint (BE-01). The internal verdict engine is available in BE-05. The JSON mock examples remain separate from the local catalog.
 
 ## Ownership and imports
 
@@ -203,10 +203,10 @@ UTC timestamps must exactly match `YYYY-MM-DDTHH:mm:ss.sssZ`; deadline equals st
 
 Each rubric has min=0. Compute `sum((criterion.score / criterion.scale.max) * criterion.weight)`, then round the final sum once to two decimals with `Math.round((sum + Number.EPSILON) * 100) / 100`. Do not round each criterion contribution. `calculateWeightedTotal` rejects invalid rubric, non-finite/out-of-range scores, duplicates, missing or unknown criterion IDs. Score order does not matter.
 
-In the mock: evidence `2/5 × 60 = 24`; feasibility `3/5 × 40 = 24`; total **48/100**. AI may propose criterion observations/scores, but the future adapter must request/accept no authoritative AI total: compute `totalScore` with application code and attach the fixed notice. `validateVerdictResponse` recomputes against the canonical rubric and rejects mismatches. A `missing` evidence marker does not automatically imply zero; rationale must explain the judgment. It never manufactures a quote.
+In the BE-01 mock example: evidence `2/5 × 60 = 24`, feasibility `3/5 × 40 = 24`, total **48/100**. The [BE-05 evaluation engine](./evaluation.md) rejects model-supplied totals and computes `totalScore` against the canonical rubric before attaching the practice notice. `validateVerdictResponse` rejects incorrectly computed public totals. A `missing` marker identifies insufficient evidence and the rationale must justify the score.
 
 `notice` must equal `AI-assisted practice, not an official contest result.` Frontend may display an additional translation while retaining the practice/simulation meaning. None of these scores is an official contest result or recruiter credential.
 
 ## Verification scope
 
-`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers repository validation and GET handlers. `tests/war-room.test.tsx` covers the question handler, mock progression, contrasting answers, transport limits and provider failures using stubs. Rate and spend controls, live follow-up quality and verdict generation remain future work.
+`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers the catalog and GET handlers. `tests/war-room.test.tsx` covers the question handler with mocks and stubs. `tests/evaluation.test.tsx` verifies the internal verdict engine, completion gate, scoring, evidence and provider failures. The verdict HTTP endpoint, hosted rate and spend controls, and live evaluation quality remain pending.

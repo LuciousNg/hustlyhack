@@ -6,7 +6,7 @@
 
 HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turns appropriately licensed past contest materials and explicitly labeled simulated challenges into structured practice sessions for students preparing for competitions.
 
-**Status:** The home (`/`) and Arena entry (`/arena`) provide navigation and an empty state. The server provides the challenge catalog and the War Room question endpoint. The Arena UI workflow and verdict endpoint are pending.
+**Status:** The home (`/`) and Arena entry (`/arena`) provide navigation and an empty state. The server provides the challenge catalog, War Room question endpoint and internal rubric evaluation engine. The Arena UI workflow and verdict endpoint are pending.
 
 BE-01 defines the shared domain types, validators and API contracts. BE-02 serves the simulated challenge through `GET /api/challenges` and `GET /api/challenges/[id]`. BE-04 adds `POST /api/arena/question`, which uses the BE-03 adapter to generate a grounded first question and follow-ups. The [API contract](./docs/api-contract.md#manual-war-room-smoke-test-in-powershell) includes a local PowerShell walkthrough with mock mode.
 
@@ -123,6 +123,10 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   │   ├── provider.ts
 │   │   │   └── provider-error.ts
 │   │   ├── challenge-repository.ts
+│   │   ├── evaluation/
+│   │   │   ├── engine.ts
+│   │   │   ├── index.ts
+│   │   │   └── prompt.ts
 │   │   └── war-room/
 │   │       ├── engine.ts
 │   │       └── prompt.ts
@@ -139,12 +143,14 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── ai-provider.test.tsx
 │   ├── arena-contracts.test.tsx
 │   ├── challenges.test.tsx
+│   ├── evaluation.test.tsx
 │   ├── scaffold.test.tsx
 │   └── war-room.test.tsx
 └── docs/
     ├── ai-provider.md
     ├── api-contract.md
     ├── api-examples.json
+    ├── evaluation.md
     ├── HACK@HUSTLY-Booklet.pdf
     └── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
 ```
@@ -165,6 +171,7 @@ These boundaries apply to the shared scaffold and future implementation. Root la
 | `src/hooks/` | Reusable React hooks | Frontend |
 | `src/lib/` | Supporting modules, including the Backend challenge repository | Coordinate new shared modules |
 | `src/lib/ai/` | Server-only AI adapter, fixed prompts and provider transport | Backend |
+| `src/lib/evaluation/` | Server-only rubric evaluation with canonical scoring and evidence checks | Backend |
 | `src/contracts/` | Provider-independent API request/response schemas and associated types | Shared |
 | `src/data/` | Canonical server-owned synthetic or authorized challenge fixtures | Backend |
 | `src/types/` | Shared types that are not API contracts; avoid duplicating contract types | Shared |
