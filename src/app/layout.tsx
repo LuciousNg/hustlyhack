@@ -2,6 +2,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { ArenaThemeProvider } from "@/components/arena-theme-provider";
+import { OceanBackdrop } from "@/components/ocean-backdrop";
 import { SiteHeader } from "@/components/site-header";
 
 export const runtime = "nodejs";
@@ -20,7 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" data-type="software">
       <body className="min-h-dvh flex flex-col">
-        <div aria-hidden="true" className="arena-backdrop" />
+        <OceanBackdrop />
         <ArenaThemeProvider>
           <a className="skip-link" href="#main-content">
             Skip to content

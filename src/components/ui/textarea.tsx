@@ -33,9 +33,8 @@ export function Textarea({
   htmlName,
   containerClassName,
 }: TextareaProps) {
-  const surfaceClasses = error
-    ? "[&_textarea]:bg-[var(--arena-bg-canvas)] [&_textarea]:text-[var(--arena-text-primary)]"
-    : "[&_textarea]:bg-[var(--arena-bg-canvas)] [&_textarea]:border-[var(--arena-border-strong)] [&_textarea]:text-[var(--arena-text-primary)]";
+  const surfaceClasses =
+    "[&_textarea]:bg-transparent [&_textarea]:border-0 [&_textarea]:text-[var(--arena-text-primary)] [&_textarea]:placeholder:text-[var(--arena-text-muted)]";
 
   return (
     <TextArea
