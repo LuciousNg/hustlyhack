@@ -24,10 +24,10 @@ export async function protectArenaRequest(
     guard.admit();
     response = await handle(async (input, run) => {
       try {
-        return await guard.generate(endpoint, mode, input, async () => {
+        return await guard.generate(endpoint, mode, input, async (takeRetry) => {
           const started = performance.now();
           try {
-            return await run();
+            return await run(takeRetry);
           } finally {
             generationMs = Math.round((performance.now() - started) * 100) / 100;
           }

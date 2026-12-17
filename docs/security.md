@@ -8,7 +8,7 @@ The parser checks a declared `Content-Length` and counts the raw UTF-8 bytes it 
 
 The server controls the rubric, persona policy, model, provider endpoint and system message. Submission and transcript strings go inside JSON in the user message. The system message instructs the model to ignore embedded directives. Schema and context checks enforce evidence offsets, known criteria, valid scores and the expected output fields. The evaluation engine computes the total from the canonical rubric. A valid output can still contain poor reasoning or be influenced by embedded text, so these checks reduce risk while model behavior remains a live evaluation concern.
 
-The existing bounded provider request covers headers and response streaming. Network failures, auth failures, upstream quota, timeouts, malformed or truncated responses and invalid structured output use sanitized errors. Provider failure releases the generation slot and duplicate reservation. Each admitted generation makes one provider attempt, and a failed attempt still consumes the local generation allowance.
+The bounded provider deadline covers headers and response streaming. Network failures, auth failures, upstream quota, timeouts, malformed or truncated responses and invalid structured output use sanitized errors. Each admitted generation uses one local allowance unit, and an optional direct Google Gemini Native retry consumes another unit before dispatch. The generation slot and duplicate reservation remain active through retry backoff and are released on failure. A failed attempt still consumes its allowance. [AI retry policy](./ai-provider.md#retry-policy)
 
 ## Server settings
 

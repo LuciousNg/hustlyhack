@@ -14,7 +14,7 @@ export function anthropicTransport(base: URL, key: string) {
   }
 
   return {
-    endpoint: `${ORIGIN}${PATH}`,
+    endpoint: () => `${ORIGIN}${PATH}`,
     headers: { "x-api-key": key, "anthropic-version": API_VERSION },
     encode({ messages: [system, user], model, purpose, effort, maxOutputTokens }: LiveGeneration) {
       return {

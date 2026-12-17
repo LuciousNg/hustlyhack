@@ -1,11 +1,19 @@
 import { Buffer } from "node:buffer";
+import { randomUUID } from "node:crypto";
 import { env as processEnv } from "node:process";
 import { LIMITS, type AiMode } from "@/contracts/arena-api";
+import type { ValidationIssue } from "@/contracts/arena-validation";
 import { anthropicTransport, anthropicUsage } from "./anthropic";
+import { geminiTransport, geminiUsage } from "./gemini";
+import { validationDiagnostics, type OutputDiagnostic } from "./output-diagnostics";
+import type { OutputSchema } from "./output-schema";
 import { AiProviderError, type AiFailure } from "./provider-error";
 import { object, parseJson, readResponse } from "./provider-response";
+import { configuredRetries, MIN_RETRY_ATTEMPT_MS, retryDelay, retryTiming } from "./retry-policy";
 
 export type ModelPurpose = "fast" | "reasoning";
+
+export type GenerationControl = { signal?: AbortSignal; takeRetry?: () => boolean };
 
 export interface GenerationRequest<T> {
   purpose: ModelPurpose;
@@ -14,7 +22,11 @@ export interface GenerationRequest<T> {
   context?: readonly { role: "user" | "assistant"; content: string }[];
   maxOutputTokens: number;
   timeoutMs?: number;
-  validate: (output: unknown) => { ok: true; value: T } | { ok: false };
+  outputSchema?: OutputSchema;
+  requestId?: string;
+  task?: { kind: "question"; turn: number } | { kind: "verdict" };
+  control?: GenerationControl;
+  validate: (output: unknown) => { ok: true; value: T } | { ok: false; issues?: readonly ValidationIssue[] };
 }
 
 export interface GenerationResult<T> {
@@ -31,6 +43,7 @@ type ProviderOptions = {
   env?: Readonly<Record<string, string | undefined>>;
   fetch?: typeof fetch;
   mock?: { output: unknown } | { failure: AiFailure };
+  timing?: Partial<typeof retryTiming>;
 };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -54,7 +67,9 @@ function reasoningEffort(value: string | undefined): ReasoningEffort | undefined
 
 function liveConfig(env: NonNullable<ProviderOptions["env"]>) {
   const provider = env.AI_PROVIDER?.trim() ?? "openai-compatible";
-  if (provider !== "openai-compatible" && provider !== "anthropic") throw new AiProviderError("configuration");
+  if (provider !== "openai-compatible" && provider !== "anthropic" && provider !== "gemini-native") {
+    throw new AiProviderError("configuration");
+  }
   const key = env.AI_API_KEY?.trim();
   const fast = env.AI_MODEL_FAST?.trim();
   const reasoning = env.AI_MODEL_REASONING?.trim();
@@ -72,18 +87,25 @@ function liveConfig(env: NonNullable<ProviderOptions["env"]>) {
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || /[?#]/.test(base)) {
     throw new AiProviderError("configuration");
   }
+  const transport = provider === "gemini-native" ? geminiTransport(endpoint, key, env.AI_GEMINI_AUTH_MODE, {
+    fast: { model: fast, effort: env.AI_REASONING_EFFORT_FAST },
+    reasoning: { model: reasoning, effort: env.AI_REASONING_EFFORT_REASONING },
+  })
+    : provider === "anthropic" ? anthropicTransport(endpoint, key) : openAiTransport(endpoint, key);
   return {
     provider,
     key,
-    transport: provider === "anthropic" ? anthropicTransport(endpoint, key) : openAiTransport(endpoint, key),
+    transport,
+    retryEnabled: configuredRetries(env.AI_MAX_RETRIES) === 1 &&
+      provider === "gemini-native" && env.AI_GEMINI_AUTH_MODE === "google-api-key",
     models: { fast, reasoning },
     timeouts: {
       fast: configuredTimeout(env.AI_TIMEOUT_FAST_MS),
       reasoning: configuredTimeout(env.AI_TIMEOUT_REASONING_MS),
     },
     efforts: {
-      fast: reasoningEffort(env.AI_REASONING_EFFORT_FAST),
-      reasoning: reasoningEffort(env.AI_REASONING_EFFORT_REASONING),
+      fast: provider === "gemini-native" ? undefined : reasoningEffort(env.AI_REASONING_EFFORT_FAST),
+      reasoning: provider === "gemini-native" ? undefined : reasoningEffort(env.AI_REASONING_EFFORT_REASONING),
     },
   };
 }
@@ -115,16 +137,32 @@ function prepare<T>(request: GenerationRequest<T>) {
 export type LiveGeneration = ReturnType<typeof prepare> & {
   model: string;
   effort: ReasoningEffort | undefined;
+  outputSchema?: OutputSchema;
 };
 
 function checkOutput<T>(request: GenerationRequest<T>, output: unknown): T {
+  let checked: ReturnType<GenerationRequest<T>["validate"]>;
   try {
-    const checked = request.validate(output);
-    if (checked.ok) return checked.value;
+    checked = request.validate(output);
   } catch {
-    // Validator details can contain submitted text or model output.
+    throw new AiProviderError("output", [{
+      stage: "domain_validation", category: "OUTPUT_SCHEMA_MISMATCH", rule: "validator_exception",
+    }]);
   }
-  throw new AiProviderError("output");
+  if (checked.ok) return checked.value;
+  throw new AiProviderError("output", validationDiagnostics(checked.issues));
+}
+
+function requestMetadata(request: GenerationRequest<unknown>) {
+  const requestId = request.requestId && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(request.requestId)
+    ? request.requestId : randomUUID();
+  const task = request.task?.kind;
+  const turn = request.task?.kind === "question" ? request.task.turn : null;
+  return {
+    requestId,
+    task: task === "question" || task === "verdict" ? task : null,
+    turn: turn !== null && Number.isInteger(turn) && turn >= 1 && turn <= 4 ? turn : null,
+  };
 }
 
 function openAiTransport(endpoint: URL, key: string) {
@@ -132,7 +170,7 @@ function openAiTransport(endpoint: URL, key: string) {
   if (basePath.endsWith("/chat/completions")) throw new AiProviderError("configuration");
   endpoint.pathname = `${basePath}/chat/completions`;
   return {
-    endpoint: endpoint.href,
+    endpoint: () => endpoint.href,
     headers: { Authorization: `Bearer ${key}` },
     encode({ model, messages, maxOutputTokens, effort }: LiveGeneration) {
       return {
@@ -164,7 +202,7 @@ function responseFailure(status: number, anthropic: boolean): AiFailure {
   return "unavailable";
 }
 
-export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }: ProviderOptions = {}): AiProvider {
+export function createAiProvider({ env = processEnv, fetch: send = fetch, mock, timing }: ProviderOptions = {}): AiProvider {
   if (env.AI_MODE === "mock") {
     return {
       mode: "mock",
@@ -179,12 +217,23 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
         } catch {
           throw new AiProviderError("output");
         }
-        return { mode: "mock", value: checkOutput(request, snapshot) };
+        try {
+          return { mode: "mock", value: checkOutput(request, snapshot) };
+        } catch (error) {
+          if (error instanceof AiProviderError && error.outputValidation) console.info(JSON.stringify({
+            event: "ai_provider_request",
+            ...requestMetadata(request),
+            provider: "mock", model: null, purpose: prepared.purpose, upstreamStatus: null,
+            errorCode: error.code, outputValidation: error.outputValidation,
+          }));
+          throw error;
+        }
       },
     };
   }
   if (env.AI_MODE !== "live") throw new AiProviderError("configuration");
-  const { provider, key, transport, models, efforts, timeouts } = liveConfig(env);
+  const { provider, key, transport, models, efforts, timeouts, retryEnabled } = liveConfig(env);
+  const { now, wallNow, random, wait } = { ...retryTiming, ...timing };
   const isAnthropic = provider === "anthropic";
 
   return {
@@ -192,47 +241,110 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
     async generate<T>(request: GenerationRequest<T>) {
       const prepared = prepare(request);
       const { purpose } = prepared;
+      const metadata = requestMetadata(request);
       const timeoutMs = request.timeoutMs ?? timeouts[purpose];
       const model = models[purpose];
-      const body = JSON.stringify(transport.encode({ ...prepared, model, effort: efforts[purpose] }));
+      const body = JSON.stringify(transport.encode({
+        ...prepared, model, effort: efforts[purpose], outputSchema: request.outputSchema,
+      }));
       if (Buffer.byteLength(body) > LIMITS.bodyBytes) throw new AiProviderError("request");
 
       const controller = new AbortController();
-      const started = performance.now();
+      const signal = request.control?.signal ? AbortSignal.any([controller.signal, request.control.signal]) : controller.signal;
+      const started = now();
+      const remaining = () => timeoutMs - (now() - started);
+      const round = (ms: number) => Math.round(ms * 100) / 100;
+      const remainingMs = () => round(Math.max(0, remaining()));
+      const timedOut = () => controller.signal.aborted || remaining() <= 0;
+      const attempts: { attempt: number; upstreamStatus: number | null; remainingMs: number }[] = [];
+      let retryEligibility: "not_503" | "disabled" | "eligible" | null = null;
+      let retryOutcome: "no_budget" | "insufficient_deadline" | "waiting" | "cancelled" | "timed_out" | "succeeded" | "failed" | null = null;
+      let retryDelayMs: number | null = null;
       let headersReceived: number | undefined;
       let bodyReadMs: number | undefined;
       let upstreamStatus: number | undefined;
       let usage: ReturnType<typeof anthropicUsage> = null;
       let errorCode: AiProviderError["code"] | undefined;
+      let outputValidation: readonly OutputDiagnostic[] | undefined;
+      let outputStep: OutputDiagnostic | undefined;
       const timer = setTimeout(() => controller.abort(), timeoutMs);
+      function assertActive() {
+        if (timedOut()) throw new AiProviderError("timeout");
+        signal.throwIfAborted();
+      }
+      async function sendAttempt() {
+        assertActive();
+        upstreamStatus = undefined;
+        headersReceived = undefined;
+        const attempt = { attempt: attempts.length + 1, upstreamStatus: null as number | null, remainingMs: remainingMs() };
+        attempts.push(attempt);
+        try {
+          const response = await send(transport.endpoint(model), {
+            method: "POST",
+            headers: { ...transport.headers, "Content-Type": "application/json", Accept: "application/json" },
+            body,
+            signal,
+            redirect: "error",
+            cache: "no-store",
+          });
+          headersReceived = now();
+          upstreamStatus = attempt.upstreamStatus = response.status;
+          assertActive();
+          return response;
+        } finally {
+          attempt.remainingMs = remainingMs();
+        }
+      }
       try {
-        const response = await send(transport.endpoint, {
-          method: "POST",
-          headers: { ...transport.headers, "Content-Type": "application/json", Accept: "application/json" },
-          body,
-          signal: controller.signal,
-          redirect: "error",
-          cache: "no-store",
-        });
-        headersReceived = performance.now();
-        upstreamStatus = response.status;
+        let response = await sendAttempt();
+        retryEligibility = response.status !== 503 ? "not_503" : retryEnabled ? "eligible" : "disabled";
+        if (retryEligibility === "eligible") {
+          const takeRetry = request.control?.takeRetry;
+          const delay = retryDelay(response.headers.get("Retry-After"), wallNow(), random());
+          if (!takeRetry) retryOutcome = "no_budget";
+          else if (delay + MIN_RETRY_ATTEMPT_MS > remaining()) retryOutcome = "insufficient_deadline";
+          else {
+            // Discard the first error body without forwarding its content or holding the stream during backoff.
+            void response.body?.cancel().catch(() => {});
+            retryDelayMs = delay;
+            retryOutcome = "waiting";
+            await wait(delay, signal);
+            assertActive();
+            if (remaining() < MIN_RETRY_ATTEMPT_MS) retryOutcome = "insufficient_deadline";
+            else if (!takeRetry()) retryOutcome = "no_budget";
+            else response = await sendAttempt();
+          }
+        }
         if (!response.ok) throw new AiProviderError(responseFailure(response.status, isAnthropic));
+        const bodyStarted = now();
+        outputStep = { stage: "provider_body", category: "PROVIDER_BODY_INVALID", rule: "read_provider_body" };
         const responseBody = await readResponse(response);
-        bodyReadMs = performance.now() - headersReceived;
+        bodyReadMs = now() - bodyStarted;
+        assertActive();
+        outputStep = { stage: "provider_json", category: "JSON_INVALID", rule: "parse_provider_json" };
         const envelope = parseJson(responseBody);
         if (isAnthropic) usage = anthropicUsage(envelope);
-        return { mode: "live", value: checkOutput(request, parseJson(transport.text(envelope))) };
+        if (provider === "gemini-native") usage = geminiUsage(envelope);
+        outputStep = { stage: "provider_envelope", category: "PROVIDER_ENVELOPE_INVALID", rule: "extract_completed_text" };
+        const text = transport.text(envelope);
+        outputStep = { stage: "output_json", category: "JSON_INVALID", rule: "parse_generated_json" };
+        const output = parseJson(text);
+        return { mode: "live", value: checkOutput(request, output) };
       } catch (error) {
-        const failure = controller.signal.aborted ? new AiProviderError("timeout")
-          : error instanceof AiProviderError ? error : new AiProviderError("unavailable");
+        const failure = timedOut() ? new AiProviderError("timeout")
+          : signal.aborted ? new AiProviderError("unavailable")
+            : error instanceof AiProviderError ? error : new AiProviderError("unavailable");
         errorCode = failure.code;
+        if (errorCode === "AI_OUTPUT_INVALID") outputValidation = failure.outputValidation ?? (outputStep ? [outputStep] : undefined);
         throw failure;
       } finally {
+        if (retryOutcome === "waiting") retryOutcome = timedOut() ? "timed_out" : signal.aborted ? "cancelled"
+          : errorCode ? "failed" : "succeeded";
         clearTimeout(timer);
         controller.abort();
-        const round = (ms: number) => Math.round(ms * 100) / 100;
         console.info(JSON.stringify({
           event: "ai_provider_request",
+          ...metadata,
           provider,
           model: /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,100}$/.test(model) && !model.includes(key) ? model : null,
           purpose,
@@ -240,8 +352,15 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
           upstreamStatus: upstreamStatus ?? null,
           headersMs: headersReceived === undefined ? null : round(headersReceived - started),
           bodyReadMs: bodyReadMs === undefined ? null : round(bodyReadMs),
-          providerMs: round(performance.now() - started),
+          providerMs: round(now() - started),
+          attemptCount: attempts.length,
+          attempts,
+          retryEligibility,
+          retryDelayMs,
+          retryOutcome,
+          remainingMs: remainingMs(),
           errorCode: errorCode ?? null,
+          ...(outputValidation ? { outputValidation } : {}),
           usage,
         }));
       }

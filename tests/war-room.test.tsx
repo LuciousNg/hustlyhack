@@ -3,9 +3,11 @@ import { test } from "node:test";
 import { handleQuestion } from "../src/app/api/arena/question/handler";
 import { LIMITS, TURN_PERSONAS, type QuestionRequest, type QuestionResponse } from "../src/contracts/arena-api";
 import { validateApiErrorResponse, validateQuestionRequest, validateQuestionResponse } from "../src/contracts/arena-validation";
+import { evidenceDraft, type QuestionDraft } from "../src/lib/ai/evidence-resolution";
 import { createAiProvider } from "../src/lib/ai/provider";
 import { getChallengeRepository } from "../src/lib/challenge-repository";
 import type { QuestionProviderFactory } from "../src/lib/war-room/engine";
+import { buildQuestionPrompt } from "../src/lib/war-room/prompt";
 import type { JudgeQuestion } from "../src/types/arena";
 
 const endpoint = "http://localhost/api/arena/question";
@@ -46,6 +48,32 @@ async function failure(response: Response, status: number, code: string) {
 
 const addAnswer = (input: QuestionRequest, question: JudgeQuestion, answer: string): QuestionRequest => ({
   ...input, turns: [...input.turns, { question, answer }],
+});
+
+test("each War Room prompt gives its persona a distinct objective and uses previous topics without a classifier", async () => {
+  let request = initial;
+  const challenge = catalog.find(({ id }) => id === initial.challengeId)!;
+  const objectives = [
+    /target users, expected value or resource feasibility/,
+    /unsupported claim in answer 1.*advances question 1/,
+    /risk, data gap, metric, assumption or alternative the first two questions left underexplored/,
+    /concrete implementation choice suited to the challenge.*edge case, data, testing or failure recovery/,
+  ];
+  for (const [index, objective] of objectives.entries()) {
+    const { systemInstructions, input } = buildQuestionPrompt(challenge, request);
+    assert.match(systemInstructions, new RegExp(`Practice judge ${TURN_PERSONAS[index]}`));
+    assert.match(systemInstructions, objective);
+    if (index > 0) {
+      assert.match(systemInstructions, /Review topics in previousTurns.*Avoid rephrasing.*new line of inquiry/);
+      assert.match(systemInstructions, new RegExp(`evidence.turn=followUpToTurn=${index}`));
+    }
+    if (index === 3) assert.match(systemInstructions, /Revisit time or staffing only for a new technical consequence/);
+    assert.deepEqual(JSON.parse(input).previousTurns, request.turns.map(({ question, answer }) => ({ question: question.question, answer })));
+    if (index < 3) {
+      const { question } = await success(await handleQuestion(post(request), useMock), request);
+      request = addAnswer(request, question, `Synthetic answer ${index + 1} states a different assumption.`);
+    }
+  }
 });
 
 test("first mock question is deterministic and grounded in the submitted text", async () => {
@@ -117,13 +145,18 @@ test("invalid, unknown, oversized and client override fields are rejected before
 
 test("response validator rejects a fabricated quote, incorrect offsets, wrong persona and repeated questions", async () => {
   const first = (await success(await handleQuestion(post(initial), useMock), initial)).question;
+  const wrongOffset = { ...first, evidence: { ...first.evidence, end: first.evidence.end - 1 } };
+  const corrupt = { sessionId: initial.sessionId, challengeId: initial.challengeId, mode: "mock", question: wrongOffset };
+  assert.ok(!validateQuestionResponse(corrupt, initial, catalog).ok);
+  await failure(await handleQuestion(post(addAnswer(initial, wrongOffset, "We count bookings.")),
+    () => assert.fail("Invalid client offsets reached the provider")), 400, "VALIDATION_ERROR");
   const request = addAnswer(initial, first, "We count completed bookings.");
   for (const modify of [
-    (q: JudgeQuestion) => ({ ...q, evidence: { ...q.evidence, quote: "fabricated" } }),
-    (q: JudgeQuestion) => ({ ...q, evidence: { ...q.evidence, end: q.evidence.end - 1 } }),
-    (q: JudgeQuestion) => ({ ...q, persona: "technical_judge" }),
-    (q: JudgeQuestion) => ({ ...q, question: first.question.toUpperCase().replace(/\?/g, " !") }),
-    (q: JudgeQuestion) => ({ ...q, evidence: first.evidence }),
+    (q: QuestionDraft) => ({ ...q, evidence: { ...q.evidence, quote: "fabricated" } }),
+    (q: QuestionDraft) => ({ ...q, evidence: { ...q.evidence, end: 1 } }),
+    (q: QuestionDraft) => ({ ...q, persona: "technical_judge" }),
+    (q: QuestionDraft) => ({ ...q, question: first.question.toUpperCase().replace(/\?/g, " !") }),
+    (q: QuestionDraft) => ({ ...q, evidence: evidenceDraft(first.evidence) }),
   ]) {
     await failure(await handleQuestion(post(request), (fixture) => createAiProvider({
       env: { AI_MODE: "mock" }, mock: { output: modify(fixture()) },
@@ -131,7 +164,7 @@ test("response validator rejects a fabricated quote, incorrect offsets, wrong pe
   }
   const validSecond = (await success(await handleQuestion(post(request), useMock), request)).question;
   const third = addAnswer(request, validSecond, "We compare the same rooms each week.");
-  const staleEvidence = { ...validSecond.evidence };
+  const staleEvidence = evidenceDraft(validSecond.evidence);
   await failure(await handleQuestion(post(third), (fixture) => createAiProvider({
     env: { AI_MODE: "mock" }, mock: { output: { ...fixture(), followUpToTurn: 1, evidence: staleEvidence } },
   })), 502, "AI_OUTPUT_INVALID");

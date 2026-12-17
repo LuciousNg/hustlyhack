@@ -1,11 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { ERROR_STATUS, type ApiErrorResponse, type VerdictRequest, type VerdictResponse } from "@/contracts/arena-api";
 import { validateVerdictRequest, validateVerdictResponse, type ValidationResult } from "@/contracts/arena-validation";
 import { AiProviderError } from "@/lib/ai/provider-error";
+import { validationDiagnostics } from "@/lib/ai/output-diagnostics";
+import type { GenerationControl } from "@/lib/ai/provider";
 import { getChallengeRepository } from "@/lib/challenge-repository";
 import { readArenaJson } from "../json-body";
 import { ArenaLimitError, runGeneration, type GenerateArenaResponse } from "../protection";
 
-type Evaluate = (input: VerdictRequest, state: "examining") => Promise<ValidationResult<VerdictResponse>>;
+type Evaluate = (input: VerdictRequest, state: "examining", requestId: string, control: GenerationControl) => Promise<ValidationResult<VerdictResponse>>;
 
 const messages = {
   UNSUPPORTED_MEDIA_TYPE: "Send the request as application/json.",
@@ -30,6 +33,7 @@ export async function handleVerdict(
   evaluate: Evaluate,
   generate: GenerateArenaResponse = runGeneration,
 ): Promise<Response> {
+  const requestId = randomUUID();
   try {
     const payload = await readArenaJson(request);
     if (!payload.ok) return errorResponse(payload.code);
@@ -38,13 +42,19 @@ export async function handleVerdict(
     const checked = validateVerdictRequest(payload.json, catalog);
     if (!checked.ok) return errorResponse(checked.code);
 
-    return await generate(checked.value, async () => {
+    return await generate(checked.value, async (takeRetry) => {
       // The contract carries an answered snapshot. Four validated turns qualify it to enter evaluation.
-      const evaluation = await evaluate(checked.value, "examining");
+      const evaluation = await evaluate(checked.value, "examining", requestId, { signal: request.signal, takeRetry });
       if (!evaluation.ok) return errorResponse(evaluation.code);
 
       const response = validateVerdictResponse(evaluation.value, checked.value, catalog);
-      if (!response.ok) throw new AiProviderError("output");
+      if (!response.ok) {
+        console.info(JSON.stringify({
+          event: "arena_verdict_response", requestId, task: "verdict", purpose: "reasoning",
+          status: 502, errorCode: "AI_OUTPUT_INVALID", outputValidation: validationDiagnostics(response.issues, true),
+        }));
+        throw new AiProviderError("output");
+      }
       return Response.json(response.value, { headers: noStore });
     });
   } catch (error) {

@@ -64,6 +64,8 @@ All fields below are required unless explicitly marked optional. Array element f
 
 Offsets are **zero-based UTF-16 indices**, end-exclusive, into exact untrimmed submission/answer text. They are not UTF-8 byte offsets or Unicode code-point offsets. For example, `"  🧪 pilot".slice(2, 4)` is `"🧪"`. No invented quotes; answer references resolve by one-based question turn. A question can cite only submission text or **earlier** answered turns, never its own/future answer. Verdict references may cite any answered turn.
 
+The Backend computes offsets for new AI-generated evidence from a unique exact quote in the selected source. Matching preserves case, whitespace, punctuation and Unicode. Repeated quotes, including overlapping matches, are rejected. The public v1 request and response still carry `start` and `end`. Client transcript offsets are validated as supplied and invalid offsets are rejected. [AI provider draft and validation](./ai-provider.md#validation-and-failure-handling)
+
 ## Endpoints
 
 All successes are HTTP **200**, `Content-Type: application/json`, using the payloads below without an additional envelope. Handled failures use `ApiErrorResponse`. GET takes no body or query parameters and rejects unsupported query fields with 400. The detail handler awaits the Next.js `params` promise and validates the segment decoded by Next.js. Both handlers read the same server catalog, which is validated and cached on first use. The implemented sample ID is `campus-room-pilot`.
@@ -88,7 +90,7 @@ Every POST field is required. `turns: []` is required for the initial question. 
 | 3 | skeptic | `followUpToTurn: 2`, evidence source `answer`, `turn: 2` |
 | 4 | technical_judge | `followUpToTurn: 3`, evidence source `answer`, `turn: 3` |
 
-Each generated question after turn 1 cites the immediately preceding answer. The BE-01 input validator still accepts prior turns allowed by the v1 contract. This keeps existing transcripts compatible. The server resolves the canonical brief and rubric, then builds one prompt with the submission and compact question/answer history. Turns 1 and 3 use FAST with up to 640 completion tokens. Turns 2 and 4 use REASONING with up to 1,024. Each call has a 30-second deadline and no automatic retry. Stage durations and prompt byte counts are recorded on the server. [Timing fields and live comparison procedure](./ai-provider.md#war-room-latency-and-live-comparison)
+Each generated question after turn 1 cites the immediately preceding answer. The BE-01 input validator still accepts prior turns allowed by the v1 contract. This keeps existing transcripts compatible. The server resolves the canonical brief and rubric, then builds one prompt with the submission and compact question/answer history. Turns 1 and 3 use FAST with an engine output target of 640 tokens. Turns 2 and 4 use REASONING with a target of 1,024 tokens. The Anthropic transport adds a thinking allowance. The provider deadline defaults to 30 seconds and is configurable by purpose. One attempt is the default. Stage durations and prompt byte counts are recorded on the server. [Timeout and provider settings](./ai-provider.md#timeout-policy) · [Retry policy](./ai-provider.md#retry-policy)
 
 The engine checks quote resolution, turn order, persona and repeated question text after case and punctuation normalization. Semantic repetition and depth of reasoning still require evaluation with live responses. Hosted live use requires abuse and spend controls. Client history remains an unverified snapshot even after validation.
 
@@ -117,7 +119,7 @@ For each score row, join `verdict.criteria[].criterionId` to `challenge.rubric.c
 
 The error body has shape `{error: {code, message, issues?, retryAfterSeconds?}}`. `code` comes from the allowlist and `message` is nonblank and at most 300 units. Optional `issues` contains 1..20 `{path, message}` entries (path ≤200, message ≤300 units). The optional integer `retryAfterSeconds` is 1..3,600 and applies to `RATE_LIMITED` and `AI_UNAVAILABLE`. Local limits return a matching `Retry-After` header and `retryAfterSeconds`. Both Arena POST endpoints attach a server-generated `X-Request-ID` and `Cache-Control: no-store` to handled responses.
 
-Validation helpers return internal `{ok: true, value}` or `{ok: false, code, issues}` results. The verdict handler returns allowlisted error codes and messages, with `AI_OUTPUT_INVALID` and HTTP 502 for invalid provider output. The adapter sends one bounded request per evaluation and propagates failures without automatic retry.
+Validation helpers return internal `{ok: true, value}` or `{ok: false, code, issues}` results. The verdict handler returns allowlisted error codes and messages, with `AI_OUTPUT_INVALID` and HTTP 502 for invalid provider output. Output validation failures do not trigger retries.
 
 ### JSON examples
 
