@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getChallengeById } from "@/features/arena/challenges";
+import { arenaChallenge } from "@/features/arena/arena-catalog";
 import { SprintWorkspace } from "@/features/arena/sprint-workspace";
 
 export const metadata = { title: "Solo Sprint" };
@@ -10,7 +10,7 @@ export default async function SprintPage({
   params: Promise<{ challengeId: string }>;
 }) {
   const { challengeId } = await params;
-  const challenge = getChallengeById(challengeId);
+  const challenge = arenaChallenge(challengeId);
   if (!challenge) notFound();
 
   return <SprintWorkspace key={challenge.id} challenge={challenge} />;

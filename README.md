@@ -8,13 +8,21 @@ HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turn
 
 **Status** — The frontend includes the challenge catalog, challenge details and Solo Sprint with browser-local draft persistence. The server supports challenge discovery, grounded War Room questions, adaptive follow-ups and weighted Final Verdict evaluation in mock and live modes.
 
-The frontend currently uses its own practice catalog. Entering the War Room opens a local submission preview. Connecting the UI to the server catalog, question and verdict endpoints, verifying live AI end to end and deploying the prototype are still pending.
+The War Room uses the server catalog and question API. The interface stops at **Ready for verdict**. The verdict screen, live end-to-end verification and public deployment remain pending.
 
 ### Try Solo Sprint
 
 Open `/arena`, select a challenge and choose **Start Solo Sprint**. The workspace at `/arena/[challengeId]/sprint` lets you consult the brief and rubric, start or pause the countdown, and edit a response. The timer runs across reloads until paused or expired. At zero you can keep editing. Entry requires nonblank text and allows up to 6,000 characters in the Sprint editor. The v1 API accepts up to 16,000 UTF-16 code units.
 
 Each challenge stores its current draft and timer in this browser’s localStorage. Reloading returns to editing. Use public or fictional material only. Anyone with access to the browser profile may read the draft, and clearing site data removes it. If saving fails, copy the response before leaving. Use one tab per challenge to avoid overwriting edits.
+
+### Try the War Room
+
+Set `AI_MODE=mock` on the server for a credential-free rehearsal. Choose **Campus Room Booking Pilot** in the Arena. The other prompts marked **Sprint only** retain a local submission preview. Confirm **Enter War Room** to send the submission to the server. Live mode also sends practice content to the configured provider.
+
+The header shows **Simulated AI (Mock)** or **Live AI** from validated response metadata. The Investor asks an opening question and follows up on your answer. The Skeptic and Technical Judge then take one turn each. Answers allow up to 4,000 UTF-16 code units. Retry preserves your text. After a rate limit, wait before retrying.
+
+Each question request includes the original submission and previously answered turns. The fourth answer completes the in-memory transcript without a fifth question or a verdict request. Leaving or reloading clears the transcript and returns you to the saved Sprint draft.
 
 ### Backend APIs
 
@@ -146,13 +154,16 @@ The tree shows the application, tests and documentation. Generated files, depend
 │   │       └── textarea.tsx
 │   ├── features/
 │   │   └── arena/
+│   │       ├── arena-catalog.ts
 │   │       ├── challenge-catalog.tsx
 │   │       ├── challenge-detail-view.tsx
 │   │       ├── challenges.ts
 │   │       ├── session.ts
 │   │       ├── sprint-session.tsx
 │   │       ├── sprint-workspace.tsx
-│   │       └── types.ts
+│   │       ├── types.ts
+│   │       ├── war-room.ts
+│   │       └── war-room-view.tsx
 │   ├── hooks/
 │   │   └── .gitkeep
 │   ├── lib/
@@ -195,7 +206,8 @@ The tree shows the application, tests and documentation. Generated files, depend
 │   ├── scaffold.test.tsx
 │   ├── ui-foundation.test.tsx
 │   ├── verdict-api.test.tsx
-│   └── war-room.test.tsx
+│   ├── war-room.test.tsx
+│   └── war-room-ui.test.tsx
 └── docs/
     ├── ai-provider.md
     ├── api-contract.md
@@ -307,7 +319,7 @@ After each production build, `npm run test:e2e` checks all four Backend routes o
 
 ### Manual verification
 
-Open `/`, follow **Open Arena**, filter the catalog and open a challenge. Start Solo Sprint, enter a synthetic response, pause and reload. Check that the draft and timer survive. Resume, review the rubric and confirm entry to the local War Room preview. Check keyboard focus, **Skip to content** and narrow-screen layout.
+Open `/`, follow **Open Arena**, filter the catalog and open Campus Room Booking Pilot. Start Solo Sprint, enter a synthetic response, pause and reload. Check that the draft and timer survive. Resume, review the rubric and enter the War Room. Verify the mode badge, the opening quote from the submission and the follow-up quote from answer one. Complete four answers. Check keyboard focus, **Skip to content** and narrow-screen layout.
 
 Browser interaction and live AI quality require separate checks. Use synthetic inputs and an approved cost limit for live tests.
 

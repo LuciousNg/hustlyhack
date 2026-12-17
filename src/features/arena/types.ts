@@ -1,9 +1,8 @@
-/**
- * Temporary frontend view-model types for P2-FE.
- * Replace or map from `src/contracts/` and `src/data/` once Backend PRs merge.
- */
+import type { Challenge } from "@/types/arena";
 
 export type ChallengeProvenance =
+  | "synthetic"
+  | "authorized"
   | "official_partner"
   | "public_material"
   | "ai_simulation";
@@ -29,7 +28,8 @@ export interface ChallengeSummary {
   id: string;
   title: string;
   summary: string;
-  domain: ChallengeDomain;
+  domain: string;
+  hasWarRoom?: boolean;
   difficulty: ChallengeDifficulty;
   durationMinutes: number;
   provenance: ChallengeProvenance;
@@ -37,6 +37,7 @@ export interface ChallengeSummary {
 }
 
 export interface ChallengeDetail extends ChallengeSummary {
+  serverChallenge?: Challenge;
   brief: string;
   expectedOutput: string[];
   constraints: string[];

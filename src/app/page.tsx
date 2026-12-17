@@ -7,7 +7,7 @@ export default function HomePage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge label="AI War Room" tone="info" />
-          <Badge label="UI Foundation" tone="neutral" />
+          <Badge label="Practice" tone="neutral" />
         </div>
         <h1
           id="home-heading"
@@ -16,12 +16,12 @@ export default function HomePage() {
           Prepare to defend your work.
         </h1>
         <p className="max-w-2xl text-lg leading-relaxed text-[var(--arena-text-secondary)]">
-          HUSTLY SHADOW-ARENA is a planned rehearsal space for students preparing for competitions.
+          HUSTLY SHADOW-ARENA helps students rehearse for competitions.
           Work independently, face questions about your submission and identify what to improve.
         </p>
         <p className="max-w-2xl leading-relaxed text-[var(--arena-text-secondary)]">
-          This initial shell provides navigation and foundational UI components only. Challenges,
-          timed practice, AI questions and scorecards are not implemented yet.
+          Try the Campus Room Booking Pilot for a timed sprint and four questions.
+          The War Room shows whether the panel is live or simulated. Scorecards are pending.
         </p>
       </div>
 
@@ -36,11 +36,10 @@ export default function HomePage() {
 
       <Card variant="subtle" className="p-6">
         <h2 className="text-base font-semibold text-[var(--arena-text-primary)]">
-          Planned War Room Perspectives
+          War Room perspectives
         </h2>
         <p className="mt-1.5 text-sm text-[var(--arena-text-secondary)]">
-          Once live AI evaluation is connected in a later phase, each submission will be examined
-          from three distinct angles:
+          Three judges examine your evidence, risks and execution plan.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Badge label="Investor" tone="investor" />

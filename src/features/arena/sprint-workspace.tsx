@@ -7,6 +7,7 @@ import { Badge, Button, Card, Dialog, Textarea } from "@/components/ui";
 import { getProvenanceMeta } from "./challenges";
 import { draftError, MAX_CHARACTERS, timeLeft } from "./session";
 import { SprintSession, useSession } from "./sprint-session";
+import { WarRoom } from "./war-room-view";
 import type { ChallengeDetail } from "./types";
 
 type Props = { challenge: ChallengeDetail };
@@ -107,7 +108,7 @@ function Reference({ challenge }: Props) {
   );
 }
 
-function Editor() {
+function Editor({ challenge }: Props) {
   const { state, dispatch, saved } = useSession();
   const [touched, setTouched] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -125,7 +126,7 @@ function Editor() {
   if (state.phase === "war_room") {
     return (
       <section className="space-y-4">
-        <h2 ref={preview} tabIndex={-1} className="text-xl font-semibold">War Room · Submission ready</h2>
+        <h2 ref={preview} tabIndex={-1} className="text-xl font-semibold">Submission preview</h2>
         <p>The timer has stopped. AI questions are unavailable in this preview. Your response stayed in this browser.</p>
         <p className="whitespace-pre-wrap wrap-anywhere">{state.draft}</p>
         <Button label="Return to draft" variant="secondary" onClick={cancel} />
@@ -162,12 +163,17 @@ function Editor() {
       </p>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--arena-border-subtle)] pt-4">
         <p role="status" className="text-sm text-[var(--arena-text-secondary)]">
-          {saved ? "Autosaved in this browser only" : "Draft in memory only"}
+          {saved ? "Draft autosaved in this browser only" : "Draft in memory only"}
         </p>
-        <Button type="submit" label="Enter War Room" />
+        <Button type="submit" label={challenge.serverChallenge ? "Enter War Room" : "Preview submission"} />
       </div>
-      <Dialog isOpen={state.phase === "submitting"} onOpenChange={open => { if (!open) cancel(); }} title="Enter War Room?">
-        <p>Confirm to stop the timer and preview your submission. AI questions are unavailable in this version. Nothing will be sent.</p>
+      <Dialog isOpen={state.phase === "submitting"} onOpenChange={open => { if (!open) cancel(); }}
+        title={challenge.serverChallenge ? "Enter War Room?" : "Preview submission?"}>
+        {challenge.serverChallenge ? (
+          <p>Confirm to stop the timer and send your submission and answers to the practice server. Live mode also shares them with the AI provider. Use public or fictional details only.</p>
+        ) : (
+          <p>Confirm to stop the timer and preview your submission. This sprint stays in your browser.</p>
+        )}
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <Button label="Keep editing" variant="secondary" onClick={cancel} />
           <Button label="Confirm entry" onClick={() => dispatch({ type: "confirm", now: Date.now() })} />
@@ -178,9 +184,14 @@ function Editor() {
 }
 
 function WorkspaceBody({ challenge }: Props) {
-  const { state } = useSession();
+  const { state, dispatch } = useSession();
   const [open, setOpen] = useState(false);
   const source = getProvenanceMeta(challenge.provenance);
+
+  if (state.phase === "war_room" && challenge.serverChallenge) {
+    return <WarRoom challenge={challenge.serverChallenge} submission={state.draft}
+      onExit={() => dispatch({ type: "edit" })} />;
+  }
 
   return (
     <article className="space-y-4 sm:space-y-6">
@@ -205,7 +216,7 @@ function WorkspaceBody({ challenge }: Props) {
         <Reference challenge={challenge} />
       </Drawer>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <Card className="min-w-0 p-4 sm:p-6"><Editor /></Card>
+        <Card className="min-w-0 p-4 sm:p-6"><Editor challenge={challenge} /></Card>
         <aside className="hidden lg:block">
           <Card variant="subtle" className="p-5"><Reference challenge={challenge} /></Card>
         </aside>

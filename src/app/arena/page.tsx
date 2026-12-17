@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui";
 import { ChallengeCatalog } from "@/features/arena/challenge-catalog";
-import { listChallenges } from "@/features/arena/challenges";
+import { arenaCatalog } from "@/features/arena/arena-catalog";
 
 export const metadata: Metadata = { title: "Arena" };
 
 export default function ArenaPage() {
-  const challenges = listChallenges();
+  const challenges = arenaCatalog();
 
   return (
     <section aria-labelledby="arena-heading" className="space-y-8">
@@ -27,7 +27,7 @@ export default function ArenaPage() {
           starting a rehearsal session.
         </p>
         <p className="text-sm text-[var(--arena-text-muted)]">
-          This catalog stage does not run AI or generate official contest scores yet.
+          Choose a challenge marked War Room to defend your submission. Sprint-only prompts stay in your browser.
         </p>
       </header>
 

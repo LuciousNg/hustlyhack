@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ChallengeDetailView } from "@/features/arena/challenge-detail-view";
-import { getChallengeById } from "@/features/arena/challenges";
+import { arenaChallenge } from "@/features/arena/arena-catalog";
 
 interface ChallengeDetailPageProps {
   params: Promise<{ challengeId: string }>;
@@ -11,7 +11,7 @@ export async function generateMetadata({
   params,
 }: ChallengeDetailPageProps): Promise<Metadata> {
   const { challengeId } = await params;
-  const challenge = getChallengeById(challengeId);
+  const challenge = arenaChallenge(challengeId);
 
   if (!challenge) {
     return { title: "Challenge Not Found" };
@@ -27,7 +27,7 @@ export default async function ChallengeDetailPage({
   params,
 }: ChallengeDetailPageProps) {
   const { challengeId } = await params;
-  const challenge = getChallengeById(challengeId);
+  const challenge = arenaChallenge(challengeId);
 
   if (!challenge) {
     notFound();

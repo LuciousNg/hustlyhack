@@ -5,18 +5,19 @@ import HomePage from "../src/app/page";
 import ArenaPage from "../src/app/arena/page";
 import { SiteHeader } from "../src/components/site-header";
 
-test("home offers a real Arena destination and discloses scaffold limitations", () => {
+test("home links to Arena and explains the practice scope", () => {
   const html = renderToStaticMarkup(<HomePage />);
   assert.match(html, /<h1\b[^>]*>Prepare to defend your work\.<\/h1>/);
   assert.match(html, /href="\/arena"/);
-  assert.match(html, /not implemented yet/);
+  assert.match(html, /Scorecards are pending/);
 });
 
-test("Arena renders the challenge catalog and discloses that AI is not active", () => {
+test("Arena distinguishes War Room and sprint-only challenges", () => {
   const html = renderToStaticMarkup(<ArenaPage />);
   assert.match(html, /<h1\b[^>]*>Arena<\/h1>/);
   assert.match(html, /Campus Surplus Meal Redistribution/);
-  assert.match(html, /does not run AI/);
+  assert.match(html, /Campus Room Booking Pilot/);
+  assert.match(html, /Sprint only/);
   assert.match(html, /href="\/"/);
 });
 

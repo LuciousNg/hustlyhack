@@ -34,6 +34,7 @@ export function ChallengeDetailView({ challenge }: ChallengeDetailViewProps) {
       <header className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge label={provenance.label} tone={provenance.tone} />
+          <Badge label={challenge.hasWarRoom ? "War Room" : "Sprint only"} tone={challenge.hasWarRoom ? "info" : "neutral"} />
           <Badge label={challenge.domain} tone="neutral" />
           <Badge label={challenge.difficulty} tone="neutral" />
         </div>

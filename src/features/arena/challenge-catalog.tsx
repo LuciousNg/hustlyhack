@@ -112,6 +112,7 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge label={provenance.label} tone={provenance.tone} />
+                      <Badge label={challenge.hasWarRoom ? "War Room" : "Sprint only"} tone={challenge.hasWarRoom ? "info" : "neutral"} />
                       <span className="tabular-nums text-xs font-medium text-[var(--arena-text-secondary)]">
                         {challenge.durationMinutes} min sprint
                       </span>

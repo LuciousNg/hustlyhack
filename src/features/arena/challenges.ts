@@ -239,6 +239,10 @@ export function getProvenanceMeta(provenance: ChallengeProvenance): {
   tone: BadgeTone;
 } {
   switch (provenance) {
+    case "synthetic":
+      return { label: "Original simulation", tone: "info" };
+    case "authorized":
+      return { label: "Authorized material", tone: "neutral" };
     case "official_partner":
       return { label: "Official Partner", tone: "success" };
     case "public_material":
