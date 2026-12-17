@@ -153,6 +153,9 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── arena-contracts.test.tsx
 │   ├── arena-protection.test.tsx
 │   ├── challenges.test.tsx
+│   ├── e2e/
+│   │   ├── backend.test.ts
+│   │   └── production-server.ts
 │   ├── evaluation.test.tsx
 │   ├── scaffold.test.tsx
 │   ├── verdict-api.test.tsx
@@ -161,6 +164,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
     ├── ai-provider.md
     ├── api-contract.md
     ├── api-examples.json
+    ├── backend-testing.md
     ├── evaluation.md
     ├── HACK@HUSTLY-Booklet.pdf
     ├── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
@@ -249,12 +253,15 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run test:e2e
 npm run start
 ```
 
 `typecheck` runs `next typegen` before `tsc --noEmit`, so route types are available on a fresh checkout. Run build/type generation sequentially; they share generated files in `.next/`. `start` requires a successful build and uses port 3000 by default; stop the dev server first or pass `-- --port 3001`.
 
 `npm test` uses Node's test runner with `tsx`. Shell smoke tests render through React DOM Server. Backend tests cover contracts, challenge routes, War Room turns, rubric scoring and verdict responses. The verdict integration suite completes four mock turns and separately verifies a nonzero weighted total using a stubbed provider transport. Live evaluation quality requires a separate smoke test with synthetic inputs and controlled cost.
+
+After each production build, `npm run test:e2e` checks all four Backend routes over HTTP on isolated loopback servers in mock mode. The [Backend testing guide](./docs/backend-testing.md) includes a PowerShell walkthrough, failure coverage and Frontend integration requirements.
 
 Manual check: open `/`, follow **Open Arena**, verify the empty state, follow **Return home**, and repeat through header links. Tab from the top to verify **Skip to content** and visible link focus. Check a narrow viewport for wrapping and overflow. Public deployment and provider spend controls remain later work.
 

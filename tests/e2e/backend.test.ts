@@ -42,7 +42,7 @@ async function expectError(response: Response, code: ApiErrorCode, label: string
   const data = await json(response, ERROR_STATUS[code], label);
   const { error } = valueOf(validateApiErrorResponse(data), label);
   assert.equal(error.code, code, label);
-  assert.doesNotMatch(JSON.stringify(data), /BE08-PRIVATE-MARKER|Authorization|API_API_KEY|AI_API_KEY|\bStack(?:trace)?\b|\n\s+at\s/i, label);
+  assert.doesNotMatch(JSON.stringify(data), /BE08-PRIVATE-MARKER|Authorization|AI_API_KEY|\bStack(?:trace)?\b|\\n\s+at\s/i, label);
   if (ai) aiHeaders(response);
   if (code === "RATE_LIMITED") {
     assert.ok(error.retryAfterSeconds && error.retryAfterSeconds <= 60, label);
