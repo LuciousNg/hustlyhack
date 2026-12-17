@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Theme } from "@astryxdesign/core/theme";
 import { neutralTheme } from "@astryxdesign/theme-neutral/built";
+import { initLiquidGlassRefraction } from "@/lib/liquid-glass";
 
 export function ArenaThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
@@ -11,7 +12,9 @@ export function ArenaThemeProvider({ children }: { children: ReactNode }) {
     const pointer = () => root.removeAttribute("data-keyboard");
     document.addEventListener("keydown", keyboard, true);
     document.addEventListener("pointerdown", pointer, true);
+    const cleanupRefraction = initLiquidGlassRefraction();
     return () => {
+      cleanupRefraction();
       document.removeEventListener("keydown", keyboard, true);
       document.removeEventListener("pointerdown", pointer, true);
       pointer();

@@ -34,7 +34,15 @@ function Countdown({ challenge }: Props) {
   }, [running, expired]);
 
   return (
-    <section aria-label="Sprint timer" className="flex min-h-14 flex-wrap items-center gap-3">
+    <section
+      aria-label="Sprint timer"
+      className="arena-glass arena-glass-text flex min-h-14 flex-wrap items-center gap-4 px-5 py-3"
+      data-refract="1"
+      data-refract-bezel-width="0.06"
+      data-refract-bezel-depth="0.055"
+      data-refract-aberration="0.18"
+      data-refract-blur="14"
+    >
       <div className="min-w-[6rem]">
         <p className="text-sm text-[var(--arena-text-secondary)]">
           {expired ? "Time’s up" : running ? "Time left" : paused ? "Paused" : "Sprint time"}
@@ -235,14 +243,25 @@ function WorkspaceBody({ challenge }: Props) {
         {state.phase !== "war_room" && <Countdown challenge={challenge} />}
       </header>
       <Drawer label="Brief & Rubric" isOpen={open} onOpenChange={setOpen} padding={5}>
-        <Button label="Close reference" variant="secondary" onClick={() => setOpen(false)} />
+        <header
+          className="arena-glass arena-glass-text sticky top-0 z-10 mb-3 flex justify-end p-2"
+          data-refract="1"
+          data-refract-bezel-width="0.07"
+          data-refract-bezel-depth="0.055"
+          data-refract-aberration="0.18"
+          data-refract-blur="14"
+        >
+          <Button label="Close reference" variant="secondary" onClick={() => setOpen(false)} />
+        </header>
         <Reference challenge={challenge} />
       </Drawer>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Card className="min-w-0 p-4 sm:p-6"><Editor challenge={challenge} /></Card>
         <aside className="hidden lg:sticky lg:top-6 lg:block">
-          <Card variant="subtle" className="max-h-[calc(100dvh-3rem)] overflow-y-auto p-5">
-            <Reference challenge={challenge} />
+          <Card variant="subtle">
+            <div className="max-h-[calc(100dvh-3rem)] overflow-y-auto p-5">
+              <Reference challenge={challenge} />
+            </div>
           </Card>
         </aside>
       </div>

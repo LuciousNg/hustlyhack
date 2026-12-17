@@ -7,13 +7,25 @@ import { SiteHeader } from "../src/components/site-header";
 
 test("home links to Arena and explains the practice scope", () => {
   const html = renderToStaticMarkup(<HomePage />);
-  assert.match(html, /<h1\b[^>]*>Defend your ideas\.<\/h1>/);
+  assert.match(html, /<h1\b[^>]*>Defend your pitch\.<\/h1>/);
   assert.match(html, /href="\/arena"/);
   assert.match(html, /href="#workflow"/);
   assert.match(html, /id="workflow"/);
   assert.match(html, /Sample preview/);
   assert.match(html, /Evidence gap/);
   assert.match(html, /Review your scorecard/);
+});
+
+test("sample judge tabs link to their panels and use the booking rubric", () => {
+  const html = renderToStaticMarkup(<HomePage />);
+  for (const id of ["investor", "skeptic", "technical"]) {
+    assert.ok(html.includes(`aria-controls="preview-${id}"`));
+    assert.ok(html.includes(`id="preview-${id}"`));
+  }
+  assert.equal(html.match(/aria-selected="true"/g)?.length, 1);
+  assert.match(html, /Problem and evidence[^]*25% weight/);
+  assert.match(html, /Measurement and decision[^]*40% weight/);
+  assert.match(html, /Feasibility and safeguards[^]*35% weight/);
 });
 
 test("Arena distinguishes War Room and sprint-only challenges", () => {

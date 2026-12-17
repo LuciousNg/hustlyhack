@@ -57,7 +57,14 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
 
   return (
     <div className="space-y-6">
-      <div className="arena-filters grid gap-4 rounded-xl border border-[var(--arena-border-subtle)] bg-[var(--arena-bg-surface)] p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_15rem] lg:items-end">
+      <div
+        className="arena-glass arena-glass-text arena-filters grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_15rem] lg:items-end"
+        data-refract="1"
+        data-refract-bezel-width="0.035"
+        data-refract-bezel-depth="0.055"
+        data-refract-aberration="0.18"
+        data-refract-blur="14"
+      >
         <Selector
           label="Domain"
           options={domainOptions}
@@ -107,7 +114,7 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
           {filtered.map((challenge) => {
             const provenance = getProvenanceMeta(challenge.provenance);
             return (
-              <li key={challenge.id} className="arena-reveal flex">
+              <li key={challenge.id} className="arena-catalog-item arena-reveal flex">
                 <Card
                   className={`arena-card-hover flex w-full flex-col justify-between p-6 ${
                     challenge.hasWarRoom ? "border-[var(--arena-status-info-border)]" : ""
@@ -146,7 +153,12 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
                     </p>
                     <Link
                       href={`/arena/${challenge.id}`}
-                      className="arena-press inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[var(--arena-accent-primary)] px-4 py-2.5 text-sm font-medium text-[var(--arena-on-accent)] hover:bg-[var(--arena-accent-primary-hover)] sm:w-auto"
+                      className="arena-press inline-flex min-h-11 w-full items-center justify-center rounded-lg arena-primary px-4 py-2.5 text-sm font-medium sm:w-auto"
+                      data-refract="1"
+                      data-refract-bezel-width="0.14"
+                      data-refract-bezel-depth="0.038"
+                      data-refract-aberration="0.14"
+                      data-refract-blur="5"
                     >
                       Inspect brief &amp; rubric
                     </Link>

@@ -87,7 +87,7 @@ export function VerdictView({ challenge, response, turns, onRetry }: Props) {
         <section className="grid items-start gap-6 sm:grid-cols-[1fr_2fr]">
           <section className="space-y-2">
             <h2 className="font-semibold">Weighted total</h2>
-            <p className="text-4xl font-semibold tabular-nums">{verdict.totalScore} / 100</p>
+            <p className="text-4xl font-semibold tracking-tight tabular-nums lg:text-5xl">{verdict.totalScore} / 100</p>
             {mode === "mock" && <p className="text-sm text-[var(--arena-status-warning-fg)]">Example scores only. Your work was not graded.</p>}
           </section>
           <section className="space-y-2">

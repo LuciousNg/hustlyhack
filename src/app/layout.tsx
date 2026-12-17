@@ -11,14 +11,16 @@ export const metadata: Metadata = {
     default: "HUSTLY SHADOW-ARENA | AI War Room",
     template: "%s | HUSTLY SHADOW-ARENA",
   },
+  other: { "page-type": "software", "site-kind": "software" },
   description:
     "Practice a contest challenge, defend your work and learn from AI-assisted feedback.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-type="software">
       <body className="min-h-dvh flex flex-col">
+        <div aria-hidden="true" className="arena-backdrop" />
         <ArenaThemeProvider>
           <a className="skip-link" href="#main-content">
             Skip to content
@@ -27,12 +29,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[90rem] flex-1 px-5 py-6 text-[var(--arena-text-primary)] sm:px-8 sm:py-10 lg:px-16 has-[.arena-home]:flex has-[.arena-home]:py-0"
+            className="relative z-[1] mx-auto w-full max-w-[82rem] flex-1 px-5 py-6 text-[var(--arena-text-primary)] sm:px-8 sm:py-10 lg:px-16 has-[.arena-home]:flex has-[.arena-home]:py-0"
           >
             {children}
           </main>
-          <footer className="border-t border-[var(--arena-border-subtle)]">
-            <p className="mx-auto w-full max-w-[90rem] px-5 py-5 text-sm text-[var(--arena-text-muted)] sm:px-8 lg:px-16">
+          <footer className="relative z-[1] border-t border-[var(--arena-border-subtle)]">
+            <p className="mx-auto w-full max-w-[82rem] px-5 py-5 text-sm text-[var(--arena-text-muted)] sm:px-8 lg:px-16">
               An independent HACK@HUSTLY 2026 proposal. No official integration or endorsement is claimed.
             </p>
           </footer>

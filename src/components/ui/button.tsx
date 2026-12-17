@@ -33,8 +33,23 @@ export function Button({
 }: ButtonProps) {
   const variantClass =
     variant === "primary"
-      ? "bg-[var(--arena-accent-primary)] text-[var(--arena-on-accent)] border-transparent hover:bg-[var(--arena-accent-primary-hover)]"
-      : "";
+      ? "arena-primary arena-liquid-btn border-transparent"
+      : variant === "secondary"
+        ? "arena-secondary arena-liquid-btn"
+        : variant === "destructive"
+          ? "arena-destructive arena-liquid-btn"
+          : "arena-ghost arena-liquid-btn";
+
+  const refractProps =
+    variant === "ghost"
+      ? {}
+      : {
+          "data-refract": "1",
+          "data-refract-bezel-width": "0.14",
+          "data-refract-bezel-depth": "0.038",
+          "data-refract-aberration": "0.14",
+          "data-refract-blur": variant === "primary" ? "5" : "7",
+        };
 
   return (
     <AstryxButton
@@ -48,6 +63,7 @@ export function Button({
       href={href}
       aria-label={ariaLabel}
       className={`min-h-11 ${variantClass} ${className ?? ""}`.trim()}
+      {...refractProps}
     />
   );
 }

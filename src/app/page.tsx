@@ -1,65 +1,88 @@
-import type { CSSProperties } from "react";
 import Link from "next/link";
 import { RehearsalPreview } from "@/components/rehearsal-preview";
+import { arenaChallenge } from "@/features/arena/arena-catalog";
 
 const steps = [
-  ["Challenge", "Read the brief and rubric.", "140ms"],
-  ["Solo Sprint", "Draft a timed response.", "190ms"],
-  ["AI War Room", "Defend your claims.", "230ms"],
-  ["Final Verdict", "Review your scorecard.", "260ms"],
+  ["Challenge", "Read the brief and rubric."],
+  ["Solo Sprint", "Draft a timed response."],
+  ["AI War Room", "Defend your claims."],
+  ["Final Verdict", "Review your scorecard."],
 ] as const;
 
 export default function HomePage() {
+  const rubric = arenaChallenge("campus-room-pilot")?.rubric ?? [];
+
   return (
-    <article className="arena-home arena-home-ground flex w-full min-w-0 flex-col justify-center">
-      <section aria-labelledby="home-heading"
-        className="grid flex-1 items-center gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16 lg:py-10">
-        <header className="arena-choreo-lead space-y-6 sm:space-y-8">
-          <h1 id="home-heading" className="max-w-[11ch] text-[clamp(3rem,6vw,5.5rem)] leading-[1.02] font-semibold tracking-[-0.055em] text-[var(--arena-text-primary)]">
-            Defend your ideas.
+    <article className="arena-home w-full min-w-0">
+      <section aria-labelledby="home-heading" className="arena-hero" data-enter="">
+        <header className="arena-choreo-lead">
+          <h1 id="home-heading" className="max-w-[10ch] text-[clamp(3rem,6vw,5.25rem)] leading-[1.03] font-semibold tracking-[-0.055em] text-[var(--arena-text-primary)]">
+            Defend your pitch.
           </h1>
-          <p className="max-w-[42ch] text-lg leading-relaxed text-pretty text-[var(--arena-text-secondary)] sm:text-xl">
-            Rehearse with three AI judges and spot weak evidence.
+          <p className="mt-6 max-w-[38ch] text-lg leading-relaxed text-pretty text-[var(--arena-text-secondary)] sm:text-xl">
+            Practice your contest pitch with three AI judges. See which claims need stronger evidence.
           </p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link href="/arena" className="arena-press inline-flex min-h-12 items-center justify-center rounded-lg bg-[var(--arena-accent-primary)] px-6 py-3 font-semibold text-[var(--arena-on-accent)] hover:bg-[var(--arena-accent-primary-hover)]">
+          <div className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:gap-7">
+            <Link
+              href="/arena"
+              className="arena-press arena-cta w-full sm:w-auto"
+              data-refract="1"
+              data-refract-bezel-width="0.14"
+              data-refract-bezel-depth="0.038"
+              data-refract-aberration="0.14"
+              data-refract-blur="5"
+            >
               Open Arena
             </Link>
-            <a href="#workflow" className="arena-nav-link inline-flex min-h-11 items-center rounded-sm font-medium underline decoration-[var(--arena-border-strong)] underline-offset-[0.35em] hover:text-[var(--arena-accent-primary)]">
+            <a href="#workflow" className="arena-nav-link inline-flex min-h-11 items-center gap-2 rounded-md font-medium hover:text-[var(--arena-accent-primary)]">
               How it works
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <path d="m3 6 5 5 5-5" />
+              </svg>
             </a>
           </div>
         </header>
-        <RehearsalPreview />
+        <RehearsalPreview rubric={rubric} />
       </section>
 
-      <div className="py-5 sm:py-7">
-        <section
-          id="workflow"
-          tabIndex={-1}
-          aria-labelledby="workflow-title"
-          className="arena-surface-card scroll-mt-4 rounded-xl border border-[var(--arena-border-subtle)] bg-[var(--arena-bg-surface)]/80 p-5 transition-[border-color,background-color,box-shadow] duration-200 sm:p-6"
-        >
-          <h2 id="workflow-title" className="mb-4 text-sm font-medium text-[var(--arena-text-secondary)]">
-            How the 4-step rehearsal works
-          </h2>
-          <ol className="grid gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map(([title, detail, delay], i) => (
-              <li
-                key={title}
-                style={{ "--step-delay": delay } as CSSProperties}
-                className="arena-choreo-step flex gap-4 sm:even:border-l sm:even:border-[var(--arena-border-subtle)] sm:even:pl-6 lg:not-first:border-l lg:not-first:border-[var(--arena-border-subtle)] lg:not-first:pl-6"
-              >
-                <span className="pt-0.5 font-mono text-sm text-[var(--arena-accent-primary)] tabular-nums">0{i + 1}</span>
-                <div>
-                  <h3 className="font-semibold">{title}</h3>
-                  <p className="mt-1 text-sm text-[var(--arena-text-secondary)]">{detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+      <section id="workflow" tabIndex={-1} aria-labelledby="workflow-title" className="border-t border-[var(--arena-border-subtle)] py-14 sm:py-24">
+        <h2 id="workflow-title" className="text-3xl font-semibold tracking-tight sm:text-5xl">
+          How the rehearsal works
+        </h2>
+        <ol className="my-12 grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map(([title, detail], i) => (
+            <li key={title} className="border-l border-[var(--arena-border-strong)] pl-5">
+              <span className="font-mono text-sm text-[var(--arena-accent-primary)] tabular-nums">0{i + 1}</span>
+              <h3 className="mt-2 text-xl font-semibold">{title}</h3>
+              <p className="mt-1 text-[var(--arena-text-secondary)]">{detail}</p>
+            </li>
+          ))}
+        </ol>
+        <section className="grid gap-8 border-t border-[var(--arena-border-subtle)] pt-10 lg:grid-cols-2">
+          <header>
+            <h3 className="mb-4 text-2xl font-semibold tracking-tight sm:text-3xl">Reading your feedback</h3>
+            <p className="max-w-[40ch] text-[var(--arena-text-secondary)]">
+              In the room booking example, a judge tests the difference between a baseline and a prediction.
+            </p>
+          </header>
+          <dl className="grid gap-5">
+            <div><dt>Claim</dt><dd>“Our booking pilot will cut room conflicts by 50%.”</dd></div>
+            <div><dt>Question</dt><dd>Which of the eight recorded conflicts would the pilot have prevented?</dd></div>
+            <div><dt>Evidence gap</dt><dd>The brief counts past conflicts. It gives no estimate of how many the pilot could prevent.</dd></div>
+          </dl>
         </section>
-      </div>
+        <Link
+          href="/arena"
+          className="arena-press arena-cta mt-9 w-full sm:w-auto"
+          data-refract="1"
+          data-refract-bezel-width="0.14"
+          data-refract-bezel-depth="0.038"
+          data-refract-aberration="0.14"
+          data-refract-blur="5"
+        >
+          Open Arena
+        </Link>
+      </section>
     </article>
   );
 }

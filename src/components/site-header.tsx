@@ -10,10 +10,18 @@ const NAV_ITEMS = [
 
 export function SiteHeader() {
   const pathname = usePathname() ?? "";
+  const isArena = pathname === "/arena" || pathname.startsWith("/arena/");
 
   return (
-    <header className="border-b border-[var(--arena-border-subtle)] bg-[var(--arena-bg-canvas)] text-[var(--arena-text-primary)]">
-      <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-2 px-5 py-3 sm:px-8 sm:py-3.5 lg:px-16">
+    <div className="relative z-40 w-full px-3 pt-3 sm:px-5 lg:px-6">
+      <header
+        className="arena-glass arena-glass-text arena-floating-nav flex w-full flex-wrap items-center justify-between gap-2 px-4 py-2 text-[var(--arena-text-primary)] sm:px-6 sm:py-2.5"
+        data-refract="1"
+        data-refract-bezel="9"
+        data-refract-bezel-depth="0.06"
+        data-refract-aberration="0.16"
+        data-refract-blur="14"
+      >
         <Link
           href="/"
           className="arena-nav-link inline-flex min-h-11 items-center gap-2 rounded-md text-xs font-bold tracking-tight hover:text-[var(--arena-accent-primary)] sm:gap-3 sm:text-base"
@@ -23,7 +31,16 @@ export function SiteHeader() {
           </svg>
           HUSTLY SHADOW-ARENA
         </Link>
-        <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Main navigation" className="arena-nav" data-active={isArena ? "arena" : "home"}>
+          <span
+            aria-hidden="true"
+            className="arena-lens-thumb"
+            data-refract="1"
+            data-refract-bezel="9"
+            data-refract-bezel-depth="0.065"
+            data-refract-aberration="0.18"
+            data-refract-blur="2"
+          />
           {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href || (item.href === "/arena" && pathname.startsWith("/arena/"));
             return (
@@ -33,7 +50,7 @@ export function SiteHeader() {
                 aria-current={isActive ? (pathname === item.href ? "page" : "location") : undefined}
                 className={`arena-nav-link inline-flex min-h-11 items-center rounded-sm px-2 py-2 text-sm font-medium sm:px-4 ${
                   isActive
-                    ? "text-[var(--arena-accent-primary)] underline decoration-2 underline-offset-8"
+                    ? "text-[var(--arena-text-primary)]"
                     : "text-[var(--arena-text-secondary)] hover:text-[var(--arena-text-primary)]"
                 }`}
               >
@@ -42,7 +59,7 @@ export function SiteHeader() {
             );
           })}
         </nav>
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }

@@ -56,22 +56,29 @@ export function ChallengeDetailView({ challenge }: ChallengeDetailViewProps) {
           </span>
           <span>Source: {challenge.sourceLabel}</span>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Button
-            label="Start Solo Sprint"
-            variant="primary"
-            size="lg"
-            href={`/arena/${challenge.id}/sprint`}
-          />
-          <Link
-            href="/arena"
-            className="arena-nav-link inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium text-[var(--arena-accent-primary)] underline underline-offset-4 hover:text-[var(--arena-accent-primary-hover)]"
-          >
-            Back to catalog
-          </Link>
-        </div>
       </header>
+
+      <div
+        className="arena-glass arena-glass-text arena-actions flex w-fit flex-wrap items-center gap-3 p-3"
+        data-refract="1"
+        data-refract-bezel-width="0.08"
+        data-refract-bezel-depth="0.055"
+        data-refract-aberration="0.18"
+        data-refract-blur="14"
+      >
+        <Button
+          label="Start Solo Sprint"
+          variant="primary"
+          size="lg"
+          href={`/arena/${challenge.id}/sprint`}
+        />
+        <Link
+          href="/arena"
+          className="arena-nav-link inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium text-[var(--arena-accent-primary)] underline underline-offset-4 hover:text-[var(--arena-accent-primary-hover)]"
+        >
+          Back to catalog
+        </Link>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-6 lg:col-span-2">

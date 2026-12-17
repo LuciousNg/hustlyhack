@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ArenaThemeProvider } from "../src/components/arena-theme-provider";
 import { TURN_PERSONAS, type QuestionRequest } from "../src/contracts/arena-api";
 import { getChallengeRepository } from "../src/lib/challenge-repository";
-import { ModeBadge, QuestionBlock } from "../src/features/arena/war-room-view";
+import { ModeBadge, QuestionBlock, WarRoom } from "../src/features/arena/war-room-view";
 import { answered, initialRoom, requestQuestion, roomReducer, validAnswer } from "../src/features/arena/war-room";
 
 const challenge = getChallengeRepository().listChallenges()[0];
@@ -27,6 +27,21 @@ function response(request: QuestionRequest) {
     },
   };
 }
+
+test("practice panel identifies the current judge without offering preview switches", () => {
+  const html = renderToStaticMarkup(
+    <ArenaThemeProvider>
+      <WarRoom challenge={challenge} submission={initial.submission} onExit={() => {}} onVerdict={() => {}} />
+    </ArenaThemeProvider>,
+  );
+  assert.match(html, /aria-label="Judges"/);
+  assert.equal(html.match(/aria-current="true"/g)?.length, 1);
+  assert.match(html, /The Investor/);
+  assert.match(html, /The Skeptic/);
+  assert.match(html, /The Technical Judge/);
+  assert.doesNotMatch(html, /role="tab"/);
+  assert.match(html, /<summary[^>]*>Your submission<\/summary>/);
+});
 
 test("active evidence has an accessible context trigger while the transcript keeps its inline quote", () => {
   const question = response(initial).question;

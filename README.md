@@ -71,7 +71,7 @@ The MVP prioritizes one high-quality challenge, three distinct judge personas, a
 The shared scaffold uses Next.js App Router, React Server Components by default, strict TypeScript and Tailwind CSS. It runs with the Next.js Node.js server. Both AI endpoints use the server-side adapter described in [the provider configuration and test guide](./docs/ai-provider.md).
 
 - Next.js App Router + TypeScript + React 19+ (compatible with the selected Next.js release) + Tailwind CSS.
-- Astryx supplies UI components and the neutral theme. Tailwind handles layout and custom styling.
+- Astryx supplies UI components and the dark neutral theme. Tailwind and CSS provide the layout and glass surfaces. Home lets visitors compare three sample questions without calling AI. The practice session controls which judge speaks.
 - npm with one lockfile (`package-lock.json`, for human review and commit).
 - Server-side route handlers and a provider-independent AI adapter.
 - Runtime validation of API inputs and structured AI outputs.

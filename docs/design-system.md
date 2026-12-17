@@ -26,25 +26,33 @@ Core principles (guided by `ui-ux-pro-max` and `AGENTS.md` §4.1):
 
 ## 3. Color Palette & Semantic Tokens
 
-Use one dark theme across the app, modeled on Hallmark's dark-instrument discipline ("depth is lightness, never spotlight or bloom"): a deep midnight-slate canvas to every edge, stepped upward in clean lightness tiers without radial halos or glow on workflow screens (`/arena`, Detail, Solo Sprint, War Room, Final Verdict). The public entry page (`/`) adds a scoped, masked architectural grid (`.arena-home-ground`) cleared behind the hero headline so visual depth never leaks into practice screens. Pair the neutral Astryx provider in dark mode with `color-scheme: dark` regardless of OS preference. Define colors in `src/app/globals.css` and reference semantic tokens in components.
+Keep Astryx neutral in dark mode. Use an obsidian canvas with shared ambient light waves behind translucent Liquid Glass surfaces across every route: the floating rounded header, preview pane, catalog/detail/sprint/verdict cards (`Card` and `GlassPane`), primary/secondary/destructive buttons and CTA pills (`Button`, `.arena-cta`, `.arena-primary`), catalog filters, challenge actions, timer, and judges bar.
+
+On Home and in the War Room, the background light effect uses `public/arena-light.svg` behind `.arena-optics`, with a slightly enlarged copy masked to a crisp 2px rim on `.arena-preview::before`. Outside Home, `.arena-backdrop` extends `public/arena-light.svg` and subtle radial glows across the catalog, challenge detail, sprint, and verdict routes so every glass card, button, and floating control stays visually unified. The 5px–18px frost blur softens the interior while damped spring pointer movement translates a subtle corner sheen (`GlassPane`). Glass surfaces use deep smoked navy or translucent cobalt/crimson tints without a horizontal top-band wash. In `src/lib/liquid-glass.ts`, `[data-refract]` elements—including all `Card` surfaces (`bevelWidth: 0.035`, `bevelDepth: 0.055`, `aberration: 0.18`), `Button` and CTA controls (`bevelWidth: 0.14`, `bevelDepth: 0.038`, `aberration: 0.14`), `GlassPane`, the full-width floating rounded header, `.arena-lens-thumb` capsules, filters, sticky actions, timer, and judges bar—receive `liquidGL`-inspired thin bezel refraction maps (`feDisplacementMap` with Cauchy RGB dispersion where blue bends further than red) paired with Schlick Fresnel and dual-light Blinn-Phong specular rim maps (`--lg-specular-map`). Reduced transparency, forced colors, and `@supports not (backdrop-filter: ...)` fall back to solid surfaces. Measure contrast after compositing, including hover and focus.
+
+The three preview tabs use identical tracks and overlapping grid panels to reserve the height of the longest question. The sliding `.arena-lens-thumb` and `.arena-nav` pill are real DOM elements carrying `data-refract` so they bend the track along their capsule rim while preserving native keyboard navigation and tab semantics. Switch the lens in 340ms (`cubic-bezier(0.32, 0.72, 0, 1)`) and crossfade the answer context in 240ms (`cubic-bezier(0.23, 1, 0.32, 1)`) using GPU-composited `opacity` and `transform`. Keep keyboard changes immediate. Only the preview allows persona selection. The active speaker in practice comes from the session. Use the same saturated orange, rose and emerald for the active name and indicator. The practice panel uses three static identities with distinct icons and a visible Speaking or Thinking label.
+
+Keep the current question and response on a single pane, split at 64rem and stacked below it. The evidence quote has a dark backing and a speaker-colored rule. Keep the draft on an opaque surface. Place the submission and previous answers in disclosures below the current turn so the editor stays in place as the history grows.
 
 ### Surfaces and controls
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--arena-bg-canvas` | `#090e18` | Page canvas (`oklch(14% 0.032 258)`) |
-| `--arena-bg-surface` | `#111a2b` | Workspace and preview (`+4.5%` lightness) |
-| `--arena-bg-subtle` | `#19253b` | Raised surface (`+4.5%` lightness) |
-| `--arena-text-primary` | `#f1f5fa` | Headings and body, >13:1 on raised surface |
-| `--arena-text-secondary` | `#afbed0` | Supporting copy, >7.5:1 on raised surface |
-| `--arena-text-muted` | `#98aabe` | Hints and captions, >6:1 on raised surface |
+| `--arena-bg-canvas` | `#05070b` | Page canvas |
+| `--arena-bg-surface` | `#0f172a` | Workspace |
+| `--arena-bg-subtle` | `#111827` | Raised surface |
+| `--arena-text-primary` | `#f8fafc` | Headings and body, >13:1 on raised surface |
+| `--arena-text-secondary` | `#cbd5e1` | Supporting copy, >7.5:1 on raised surface |
+| `--arena-text-muted` | `#94a3b8` | Hints and captions, >6:1 on raised surface |
 | `--arena-border-subtle` | `#26344c` | Hairline dividers and card boundaries |
-| `--arena-border-strong` | `#687f99` | Control boundaries, 3.74:1 on the raised surface |
-| `--arena-accent-primary` | `#92bcff` | Links and primary fills, 7.99:1 on the raised surface |
-| `--arena-accent-primary-hover` | `#b8d4ff` | Primary hover |
+| `--arena-border-strong` | `#687f99` | Control boundaries, 4.29:1 on the raised surface |
+| `--arena-accent-primary` | `#92bcff` | Links and progress, 9.17:1 on the raised surface |
+| `--arena-accent-primary-hover` | `#b8d4ff` | Link hover |
 | `--arena-accent-primary-soft` | `#203858` | Selected background |
-| `--arena-focus-ring` | `#aad4ff` | Keyboard outline, 9.98:1 on the raised surface |
-| `--arena-on-accent` | `#0b192c` | Text on primary fills, 9.13:1 against primary |
+| `--arena-focus-ring` | `#aad4ff` | Keyboard outline, 11.46:1 on the raised surface |
+| `--arena-on-accent` | `#ffffff` | Text on action fills, 5.17:1 against action |
+| `--arena-action` | `#2563eb` | Primary action |
+| `--arena-action-hover` | `#1d4ed8` | Primary action hover |
 
 ### Status and judge accents
 
@@ -56,9 +64,9 @@ Append `-fg`, `-bg` or `-border` to the prefix. Pair color with a visible status
 | Success | `--arena-status-success` | `#94dcb6` | `#14372e` | `#376c58` | 8.15:1 |
 | Warning | `--arena-status-warning` | `#f1ca86` | `#392d1b` | `#795d35` | 8.65:1 |
 | Error | `--arena-status-error` | `#ffb1b6` | `#42242e` | `#8d4959` | 8.02:1 |
-| Investor (adoption and viability) | `--arena-judge-investor` | `#f1c388` | `#372b1f` | `#785b3b` | 8.44:1 |
-| Skeptic (risks and counter-evidence) | `--arena-judge-skeptic` | `#efa8b3` | `#39232f` | `#774455` | 7.50:1 |
-| Technical Judge (feasibility) | `--arena-judge-tech` | `#8dd5ca` | `#153431` | `#35685f` | 7.98:1 |
+| Investor (adoption and viability) | `--arena-judge-investor` | `#ff9414` | `#372b1f` | `#785b3b` | 6.22:1 |
+| Skeptic (risks and counter-evidence) | `--arena-judge-skeptic` | `#ff5274` | `#39232f` | `#774455` | 4.61:1 |
+| Technical Judge (feasibility) | `--arena-judge-tech` | `#00d887` | `#153431` | `#35685f` | 7.13:1 |
 
 ---
 
@@ -67,7 +75,7 @@ Append `-fg`, `-bg` or `-border` to the prefix. Pair color with a visible status
 - **Primary Sans Stack (`--arena-font-sans`):** `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` (zero network font blocking, instant render, zero CLS).
 - **Monospace Stack (`--arena-font-mono`):** `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace` (timers, structured IDs, code snippets).
 - **Type Scale:**
-  - Home headline uses `clamp(3rem, 6vw, 5.5rem)`.
+  - Home headline uses `clamp(3rem, 6vw, 5.25rem)`.
   - Workflow Page Display (`h1`): `1.875rem` (`30px`) mobile → `2.5rem` (`40px`) desktop, `line-height: 1.15`, `font-weight: 600`, `letter-spacing: -0.02em`.
   - Section Heading (`h2`): `1.25rem` (`20px`) → `1.5rem` (`24px`), `line-height: 1.3`, `font-weight: 600`.
   - Card / Group Title (`h3`): `1.0625rem` (`17px`), `line-height: 1.4`, `font-weight: 600`.
@@ -82,7 +90,7 @@ Append `-fg`, `-bg` or `-border` to the prefix. Pair color with a visible status
 
 - **Spacing Grid:** 4px base (`4px, 8px, 12px, 16px, 24px, 32px, 48px, 64px`). Interactive controls maintain at least `8px` (`0.5rem`) separation to prevent mis-taps.
 - **Container & Breakpoints:**
-  - Header, footer, Home, and workflow pages share a single `90rem` (`1440px`) capped container with responsive horizontal gutters (`1.25rem` / `20px` mobile, `2rem` / `32px` tablet, `4rem` / `64px` desktop `lg:`), yielding `1312px` content width at `1440px` and wide balanced margins at `1920px`.
+  - Header, footer, Home, and workflow pages share a single `82rem` (`1312px`) capped container with responsive horizontal gutters (`1.25rem` / `20px` mobile, `2rem` / `32px` tablet, `4rem` / `64px` desktop `lg:`), yielding `1184px` content width at `1440px` and wide balanced margins at `1920px`.
   - Breakpoints: `375px` (narrow mobile baseline), `640px` (`sm`), `768px` (`md`), `1024px` (`lg`), `1280px` (`xl`).
   - `overflow-x: clip` on `html` and `body` to guarantee zero horizontal scroll without breaking sticky positioning.
 - **Border Radius:**

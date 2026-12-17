@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
+import { GlassPane } from "@/components/glass-pane";
 import { Drawer } from "@astryxdesign/core/Drawer";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Badge, Button, Card, Dialog, ErrorState, LoadingState, Textarea } from "@/components/ui";
@@ -11,9 +12,9 @@ import { JUDGE_PERSONAS, type Challenge, type JudgePersona, type JudgeQuestion }
 import { answered, initialRoom, requestQuestion, roomReducer, validAnswer } from "./war-room";
 
 const judges = {
-  investor: { name: "The Investor", focus: "Value and adoption", tone: "investor", border: "border-[var(--arena-judge-investor-border)]" },
-  skeptic: { name: "The Skeptic", focus: "Risks and assumptions", tone: "skeptic", border: "border-[var(--arena-judge-skeptic-border)]" },
-  technical_judge: { name: "The Technical Judge", focus: "Feasibility and execution", tone: "technical", border: "border-[var(--arena-judge-tech-border)]" },
+  investor: { name: "The Investor", focus: "Value and adoption", tone: "investor", icon: "M3 19h18M4 14l6-6 4 4 7-8m-6 0h6v6" },
+  skeptic: { name: "The Skeptic", focus: "Risks and assumptions", tone: "skeptic", icon: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6M10 7v3m0 3h.01" },
+  technical_judge: { name: "The Technical Judge", focus: "Feasibility and execution", tone: "technical", icon: "m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" },
 } as const;
 
 export function ModeBadge({ mode }: { mode?: AiMode }) {
@@ -25,28 +26,45 @@ export function ModeBadge({ mode }: { mode?: AiMode }) {
 
 function Panel({ active, thinking }: { active?: JudgePersona; thinking: boolean }) {
   return (
-    <ul aria-label="Judges" className="grid gap-2 sm:grid-cols-3 sm:gap-4">
-      {JUDGE_PERSONAS.map(id => {
-        const judge = judges[id];
-        const current = id === active;
-        return (
-          <li key={id} aria-current={current || undefined}>
-            <Card
-              variant={current ? "default" : "subtle"}
-              className={`h-full p-3 transition-[transform,border-color,background-color] duration-200 ease-[var(--arena-ease-out)] sm:p-4 ${
-                current ? `-translate-y-0.5 ${judge.border}` : ""
-              }`}
-            >
-              <header className="flex flex-wrap items-center justify-between gap-2">
-                <Badge label={judge.name} tone={current ? judge.tone : "neutral"} />
-                {current && <strong className="min-w-20 text-right text-sm">{thinking ? "Thinking…" : "Speaking"}</strong>}
-              </header>
-              <p className="mt-2 hidden text-sm text-[var(--arena-text-secondary)] sm:block">{judge.focus}</p>
-            </Card>
-          </li>
-        );
-      })}
-    </ul>
+    <div
+      className="arena-judges arena-glass arena-glass-text"
+      data-judge-active={active ? judges[active].tone : "none"}
+      data-refract="1"
+      data-refract-bezel-width="0.035"
+      data-refract-bezel-depth="0.055"
+      data-refract-aberration="0.18"
+      data-refract-blur="14"
+    >
+      {active && (
+        <span
+          aria-hidden="true"
+          className="arena-lens-thumb arena-judges-thumb"
+          data-refract="1"
+          data-refract-bezel="9"
+          data-refract-bezel-depth="0.065"
+          data-refract-aberration="0.18"
+          data-refract-blur="2"
+        />
+      )}
+      <ul aria-label="Judges" className="arena-judges-list">
+        {JUDGE_PERSONAS.map(id => {
+          const judge = judges[id];
+          const current = id === active;
+          return (
+            <li key={id} data-judge={judge.tone} aria-current={current || undefined}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d={judge.icon} />
+              </svg>
+              <div>
+                <h2 className="font-semibold">{judge.name}</h2>
+                <p className="mt-1 hidden text-sm text-[var(--arena-text-secondary)] lg:block">{judge.focus}</p>
+              </div>
+              {current && <strong>{thinking ? "Thinking…" : "Speaking"}</strong>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -57,7 +75,7 @@ export function QuestionBlock({ question, onEvidence }: {
   const judge = judges[question.persona];
   const evidence = question.evidence;
   return (
-    <section key={question.turn} className="arena-reveal space-y-3 wrap-anywhere">
+    <section data-judge={judge.tone} className="arena-question space-y-3 wrap-anywhere">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-[var(--arena-text-secondary)]">
         <Badge label={judge.name} tone={judge.tone} />
         <span>{question.turn === 1 ? "Opening question" : `Question ${question.turn} of ${TURN_PERSONAS.length}`}</span>
@@ -101,8 +119,7 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
   const ready = status === "ready";
   const evidence = pending?.evidence;
   const source = evidence?.source === "answer" ? turns[evidence.turn - 1].answer : submission;
-  // Reserve the submitted pair's place immediately. Only the reducer commits it after validation.
-  const transcript = loading ? answered(room) : turns;
+  const progress = loading ? answered(room).length : turns.length;
   const nextIndex = pending?.turn ?? 0;
   const active = loading ? TURN_PERSONAS[nextIndex] : pending?.persona;
   const send = () => dispatch({ type: "send" });
@@ -166,58 +183,46 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
   }, [showEvidence]);
 
   return (
-    <article className="space-y-5">
-      <header className="space-y-2">
-        <section className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.5rem]">AI War Room</h1>
-          <ModeBadge mode={mode} />
-        </section>
-        <p className="text-[var(--arena-text-secondary)]">{challenge.title}</p>
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium tabular-nums">
-          <span>{turns.length} of {TURN_PERSONAS.length} answered</span>
-          <span className="text-[var(--arena-text-secondary)]">
-            {ready ? "Ready for verdict" :
-              loading ? "Preparing question" : pending ? `Your answer to question ${pending.turn}` : "Waiting for the panel"}
-          </span>
-        </p>
-        <ol className="flex gap-2" aria-label="Question progress">
-          {TURN_PERSONAS.map((persona, i) => (
-            <li key={i} aria-current={i === turns.length ? "step" : undefined}
-              aria-label={`${i + 1}. ${judges[persona].name}${i < turns.length ? ", answered" : ""}`}
-              className={`h-1.5 flex-1 rounded-full ${i < turns.length ? "bg-[var(--arena-accent-primary)]" : "bg-[var(--arena-border-strong)]"}`} />
-          ))}
-        </ol>
+    <article className="arena-room space-y-5" data-judge={active && judges[active].tone}>
+      <header className="grid items-center gap-4 lg:grid-cols-[1fr_22rem]">
+        <div>
+          <section className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.5rem]">AI War Room</h1>
+            <ModeBadge mode={mode} />
+          </section>
+          <p className="text-[var(--arena-text-secondary)]">{challenge.title}</p>
+        </div>
+        <div className="space-y-3">
+          <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm font-medium tabular-nums">
+            <span>{progress} of {TURN_PERSONAS.length} {loading ? "submitted" : "answered"}</span>
+            <span className="text-[var(--arena-text-secondary)]">
+              {ready ? "Ready for verdict" :
+                loading ? "Preparing question" : pending ? `Your answer to question ${pending.turn}` : "Waiting for the panel"}
+            </span>
+          </p>
+          <ol className="arena-progress flex gap-2" aria-label="Question progress">
+            {TURN_PERSONAS.map((persona, i) => (
+              <li key={i} aria-current={i === progress ? "step" : undefined}
+                aria-label={`${i + 1}. ${judges[persona].name}${i < progress ? ", answered" : ""}`}
+                className={`h-1.5 flex-1 rounded-full ${i < progress ? "bg-[var(--arena-accent-primary)]" : "bg-[var(--arena-border-strong)]"}`} />
+            ))}
+          </ol>
+        </div>
       </header>
       <Panel active={active} thinking={loading} />
-      <details>
-        <summary className="min-h-11 cursor-pointer py-2 font-medium">Your submission</summary>
-        <p className="whitespace-pre-wrap wrap-anywhere">{submission}</p>
-      </details>
-      {transcript.length > 0 && (
-        <ol aria-label="Answered questions" className="space-y-4">
-          {transcript.map(({ question, answer }) => (
-            <li key={question.turn}>
-              <Card className="p-4 sm:p-6">
-                <QuestionBlock question={question} />
-                <h3 className="mt-5 font-semibold">{loading && question === pending ? "Sending your answer…" : "Your answer"}</h3>
-                <p className="whitespace-pre-wrap wrap-anywhere">{answer}</p>
-              </Card>
-            </li>
-          ))}
-        </ol>
-      )}
-      <section ref={current} tabIndex={-1} className="scroll-mt-6 space-y-4"
+      <section ref={current} tabIndex={-1} className="arena-optics scroll-mt-6 space-y-4"
         aria-label={ready ? "Ready for verdict" : loading ? "Preparing question" : pending?.question ?? "Opening question"}>
         {pending && !loading && (
-          <Card key={pending.turn} className="arena-reveal arena-turn p-4 sm:p-6">
+          <GlassPane key={pending.turn} className="arena-reveal arena-turn">
             <QuestionBlock question={pending} onEvidence={() => setShowEvidence(true)} />
-            <form className="mt-5 space-y-3" onSubmit={event => { event.preventDefault(); send(); }}>
+            <form className="space-y-3" onSubmit={event => { event.preventDefault(); send(); }}>
               <Textarea
                 label={`Your answer to ${judges[pending.persona].name}`}
                 description="Use public or fictional details. Keep personal information and secrets out of your answer."
                 value={draft}
                 isRequired
-                rows={4}
+                rows={6}
+                placeholder="Explain your reasoning and cite supporting evidence."
                 containerClassName="arena-field [&_textarea]:text-base"
                 error={draft.length > LIMITS.answer ? `Remove ${draft.length - LIMITS.answer} characters.` :
                   draft && !draft.trim() ? "Enter more than spaces." : undefined}
@@ -231,10 +236,10 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
                 )}
               </footer>
             </form>
-          </Card>
+          </GlassPane>
         )}
         {loading && active && (
-          <Card className="arena-turn space-y-5 p-4 sm:p-6">
+          <GlassPane className="arena-turn">
             <LoadingState showSkeleton label={`${judges[active].name} is thinking…`}
               detail={pending ? "Reviewing your answer for the next question." : "Reading your submission."} />
             <section aria-hidden="true" className="space-y-4">
@@ -242,7 +247,7 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
               <Skeleton height={18} width="40%" />
               <Skeleton height={108} />
             </section>
-          </Card>
+          </GlassPane>
         )}
         {room.error && (
           <section tabIndex={-1} ref={feedback} aria-label="Question request failed">
@@ -254,9 +259,38 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
           <VerdictRequestPanel loading={evaluating} error={verdictError} onRequest={evaluate} />
         )}
       </section>
+      <div className="arena-reference">
+        <details>
+          <summary>Your submission</summary>
+          <p className="whitespace-pre-wrap wrap-anywhere">{submission}</p>
+        </details>
+        {turns.length > 0 && (
+          <details>
+            <summary>Answered questions ({turns.length})</summary>
+            <ol aria-label="Answered questions" className="space-y-4">
+              {turns.map(({ question, answer }) => (
+                <li key={question.turn}>
+                  <Card className="p-4 sm:p-6">
+                    <QuestionBlock question={question} />
+                    <h3 className="mt-5 font-semibold">Your answer</h3>
+                    <p className="whitespace-pre-wrap wrap-anywhere">{answer}</p>
+                  </Card>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+      </div>
       {evidence && (
         <Drawer label="Evidence in context" isOpen={showEvidence} onOpenChange={setShowEvidence} padding={5}>
-          <header className="sticky top-0 flex flex-wrap items-center justify-between gap-2 bg-[var(--arena-bg-surface)] py-2">
+          <header
+            className="arena-glass arena-glass-text sticky top-0 mb-3 flex flex-wrap items-center justify-between gap-2 p-3"
+            data-refract="1"
+            data-refract-bezel-width="0.07"
+            data-refract-bezel-depth="0.055"
+            data-refract-aberration="0.18"
+            data-refract-blur="14"
+          >
             <h2 className="text-lg font-semibold">{evidence.source === "answer" ? `Answer ${evidence.turn}` : "Submission"}</h2>
             <Button label="Close evidence" variant="secondary" onClick={() => setShowEvidence(false)} />
           </header>
