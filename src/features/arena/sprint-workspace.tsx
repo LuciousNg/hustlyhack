@@ -130,7 +130,15 @@ function Editor({ challenge }: Props) {
         <h2 ref={preview} tabIndex={-1} className="text-xl font-semibold">Submission preview</h2>
         <p>The timer has stopped. AI questions are unavailable in this preview. Your response stayed in this browser.</p>
         <p className="whitespace-pre-wrap wrap-anywhere">{state.draft}</p>
-        <Button label="Return to draft" variant="secondary" onClick={cancel} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button label="Return to draft" variant="secondary" onClick={cancel} />
+          <Link
+            href="/arena"
+            className="arena-nav-link inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium text-[var(--arena-accent-primary)] underline underline-offset-4 hover:text-[var(--arena-accent-primary-hover)]"
+          >
+            Try a War Room challenge
+          </Link>
+        </div>
       </section>
     );
   }
@@ -232,8 +240,10 @@ function WorkspaceBody({ challenge }: Props) {
       </Drawer>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Card className="min-w-0 p-4 sm:p-6"><Editor challenge={challenge} /></Card>
-        <aside className="hidden lg:block">
-          <Card variant="subtle" className="p-5"><Reference challenge={challenge} /></Card>
+        <aside className="hidden lg:sticky lg:top-6 lg:block">
+          <Card variant="subtle" className="max-h-[calc(100dvh-3rem)] overflow-y-auto p-5">
+            <Reference challenge={challenge} />
+          </Card>
         </aside>
       </div>
     </article>

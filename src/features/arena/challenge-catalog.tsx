@@ -108,7 +108,11 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
             const provenance = getProvenanceMeta(challenge.provenance);
             return (
               <li key={challenge.id} className="arena-reveal flex">
-                <Card className="arena-card-hover flex w-full flex-col justify-between p-6">
+                <Card
+                  className={`arena-card-hover flex w-full flex-col justify-between p-6 ${
+                    challenge.hasWarRoom ? "border-[var(--arena-status-info-border)]" : ""
+                  }`}
+                >
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge label={provenance.label} tone={provenance.tone} />
@@ -134,6 +138,11 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
                     </div>
                     <p className="text-sm text-[var(--arena-text-secondary)]">
                       {challenge.sourceLabel}
+                    </p>
+                    <p className="text-xs text-[var(--arena-text-muted)]">
+                      {challenge.hasWarRoom
+                        ? "Includes full AI War Room defense and Final Verdict scorecard."
+                        : "Local sprint preview only. Choose a War Room challenge for AI defense."}
                     </p>
                     <Link
                       href={`/arena/${challenge.id}`}

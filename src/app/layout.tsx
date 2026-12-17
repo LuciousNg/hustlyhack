@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 text-[var(--arena-text-primary)] sm:px-8 sm:py-10 has-[.arena-home]:flex has-[.arena-home]:max-w-[74rem] has-[.arena-home]:py-0"
+            className="mx-auto w-full max-w-[74rem] flex-1 px-5 py-6 text-[var(--arena-text-primary)] sm:px-8 sm:py-10 has-[.arena-home]:flex has-[.arena-home]:py-0"
           >
             {children}
           </main>

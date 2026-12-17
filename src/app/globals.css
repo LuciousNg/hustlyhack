@@ -96,6 +96,8 @@
   body {
     margin: 0;
     background-color: var(--arena-bg-canvas);
+    background-image: radial-gradient(75rem 36rem at 50% -10rem, rgb(146 188 255 / 0.06), transparent 70%);
+    background-repeat: no-repeat;
     color: var(--arena-text-primary);
     font-family: var(--arena-font-sans);
     line-height: 1.6;
