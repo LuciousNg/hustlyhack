@@ -2,6 +2,7 @@ import type { VerdictRequest, VerdictResponse } from "@/contracts/arena-api";
 import { finalizeGeneratedVerdict, validateVerdictRequest, type ValidationResult, type VerdictDraft } from "@/contracts/arena-validation";
 import type { AiProvider } from "@/lib/ai/provider";
 import { AiProviderError } from "@/lib/ai/provider-error";
+import { verdictOutputSchema } from "@/lib/ai/output-schema";
 import { getChallengeRepository } from "@/lib/challenge-repository";
 import type { Challenge, FinalVerdict, SessionState } from "@/types/arena";
 import { buildEvaluationPrompt } from "./prompt";
@@ -61,6 +62,7 @@ export async function evaluateSession(
     ...buildEvaluationPrompt(challenge, request),
     purpose: "reasoning",
     maxOutputTokens: 3072,
+    outputSchema: verdictOutputSchema(challenge.rubric),
     validate: (output) => finalizeGeneratedVerdict(output, challenge, request),
   });
   if (generated.mode !== provider.mode) throw new AiProviderError("output");

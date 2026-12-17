@@ -2,6 +2,8 @@ import { Buffer } from "node:buffer";
 import { env as processEnv } from "node:process";
 import { LIMITS, type AiMode } from "@/contracts/arena-api";
 import { anthropicTransport, anthropicUsage } from "./anthropic";
+import { geminiTransport, geminiUsage } from "./gemini";
+import type { OutputSchema } from "./output-schema";
 import { AiProviderError, type AiFailure } from "./provider-error";
 import { object, parseJson, readResponse } from "./provider-response";
 
@@ -14,6 +16,7 @@ export interface GenerationRequest<T> {
   context?: readonly { role: "user" | "assistant"; content: string }[];
   maxOutputTokens: number;
   timeoutMs?: number;
+  outputSchema?: OutputSchema;
   validate: (output: unknown) => { ok: true; value: T } | { ok: false };
 }
 
@@ -54,7 +57,9 @@ function reasoningEffort(value: string | undefined): ReasoningEffort | undefined
 
 function liveConfig(env: NonNullable<ProviderOptions["env"]>) {
   const provider = env.AI_PROVIDER?.trim() ?? "openai-compatible";
-  if (provider !== "openai-compatible" && provider !== "anthropic") throw new AiProviderError("configuration");
+  if (provider !== "openai-compatible" && provider !== "anthropic" && provider !== "gemini-native") {
+    throw new AiProviderError("configuration");
+  }
   const key = env.AI_API_KEY?.trim();
   const fast = env.AI_MODEL_FAST?.trim();
   const reasoning = env.AI_MODEL_REASONING?.trim();
@@ -72,18 +77,23 @@ function liveConfig(env: NonNullable<ProviderOptions["env"]>) {
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || /[?#]/.test(base)) {
     throw new AiProviderError("configuration");
   }
+  const transport = provider === "gemini-native" ? geminiTransport(endpoint, key, env.AI_GEMINI_AUTH_MODE, {
+    fast: { model: fast, effort: env.AI_REASONING_EFFORT_FAST },
+    reasoning: { model: reasoning, effort: env.AI_REASONING_EFFORT_REASONING },
+  })
+    : provider === "anthropic" ? anthropicTransport(endpoint, key) : openAiTransport(endpoint, key);
   return {
     provider,
     key,
-    transport: provider === "anthropic" ? anthropicTransport(endpoint, key) : openAiTransport(endpoint, key),
+    transport,
     models: { fast, reasoning },
     timeouts: {
       fast: configuredTimeout(env.AI_TIMEOUT_FAST_MS),
       reasoning: configuredTimeout(env.AI_TIMEOUT_REASONING_MS),
     },
     efforts: {
-      fast: reasoningEffort(env.AI_REASONING_EFFORT_FAST),
-      reasoning: reasoningEffort(env.AI_REASONING_EFFORT_REASONING),
+      fast: provider === "gemini-native" ? undefined : reasoningEffort(env.AI_REASONING_EFFORT_FAST),
+      reasoning: provider === "gemini-native" ? undefined : reasoningEffort(env.AI_REASONING_EFFORT_REASONING),
     },
   };
 }
@@ -115,6 +125,7 @@ function prepare<T>(request: GenerationRequest<T>) {
 export type LiveGeneration = ReturnType<typeof prepare> & {
   model: string;
   effort: ReasoningEffort | undefined;
+  outputSchema?: OutputSchema;
 };
 
 function checkOutput<T>(request: GenerationRequest<T>, output: unknown): T {
@@ -132,7 +143,7 @@ function openAiTransport(endpoint: URL, key: string) {
   if (basePath.endsWith("/chat/completions")) throw new AiProviderError("configuration");
   endpoint.pathname = `${basePath}/chat/completions`;
   return {
-    endpoint: endpoint.href,
+    endpoint: () => endpoint.href,
     headers: { Authorization: `Bearer ${key}` },
     encode({ model, messages, maxOutputTokens, effort }: LiveGeneration) {
       return {
@@ -194,7 +205,9 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
       const { purpose } = prepared;
       const timeoutMs = request.timeoutMs ?? timeouts[purpose];
       const model = models[purpose];
-      const body = JSON.stringify(transport.encode({ ...prepared, model, effort: efforts[purpose] }));
+      const body = JSON.stringify(transport.encode({
+        ...prepared, model, effort: efforts[purpose], outputSchema: request.outputSchema,
+      }));
       if (Buffer.byteLength(body) > LIMITS.bodyBytes) throw new AiProviderError("request");
 
       const controller = new AbortController();
@@ -206,7 +219,7 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
       let errorCode: AiProviderError["code"] | undefined;
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const response = await send(transport.endpoint, {
+        const response = await send(transport.endpoint(model), {
           method: "POST",
           headers: { ...transport.headers, "Content-Type": "application/json", Accept: "application/json" },
           body,
@@ -221,6 +234,7 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock }
         bodyReadMs = performance.now() - headersReceived;
         const envelope = parseJson(responseBody);
         if (isAnthropic) usage = anthropicUsage(envelope);
+        if (provider === "gemini-native") usage = geminiUsage(envelope);
         return { mode: "live", value: checkOutput(request, parseJson(transport.text(envelope))) };
       } catch (error) {
         const failure = controller.signal.aborted ? new AiProviderError("timeout")

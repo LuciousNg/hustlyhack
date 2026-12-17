@@ -1,10 +1,10 @@
 # Server-side AI provider
 
-The War Room and Evaluation engines use one Node.js provider interface. `createAiProvider` selects the mock or a live transport. Native Anthropic Messages and OpenAI-compatible Chat Completions share request preparation, deadline, bounded response reading and domain validation. Server callers use `@/lib/ai`, whose entry point has the Next.js `server-only` guard. [Next.js server and client module boundaries](https://nextjs.org/docs/app/getting-started/server-and-client-components#preventing-environment-poisoning)
+The War Room and Evaluation engines use one Node.js provider interface. `createAiProvider` selects mock, Gemini Native GenerateContent, Anthropic Messages, or OpenAI-compatible Chat Completions. Live transports share request preparation, deadline, bounded response reading and domain validation. Server callers use `@/lib/ai`, whose entry point has the Next.js `server-only` guard. [Next.js server and client module boundaries](https://nextjs.org/docs/app/getting-started/server-and-client-components#preventing-environment-poisoning)
 
-`AiProvider.generate<T>` takes server-authored `systemInstructions`, user `input`, optional `context`, model `purpose`, `maxOutputTokens`, optional `timeoutMs` and a required `validate` callback. It returns `{ mode, value }` after validation. The caller includes the expected output shape in its instructions and can use a BE-01 validator through a closure with the canonical challenge and request. For example, wrap the proposed question in server-owned response fields, call `validateQuestionResponse`, and extract the validated question. The adapter has no knowledge of judge roles, scoring rules or session progression.
+`AiProvider.generate<T>` takes server-authored `systemInstructions`, user `input`, optional `context`, model `purpose`, `maxOutputTokens`, optional `timeoutMs`, optional `outputSchema`, and a required `validate` callback. It returns `{ mode, value }` after validation. The domain engines supply the output projection, prompt and validator. The adapter owns provider URLs, authentication, encoding and parsing.
 
-The model receives submission data and context as JSON within a single `user` message. Only the server supplies the system instructions, sent as a top-level `system` string to Anthropic or a `system` message to Chat Completions. The domain engines own the purpose, prompt and validator. The adapter owns provider URLs, auth, encoding and parsing.
+The model receives submission data and context as JSON within a single `user` message. The server places its own instructions in Gemini's `systemInstruction`, Anthropic's `system`, or a Chat Completions `system` message.
 
 ## Configuration
 
@@ -13,17 +13,58 @@ Copy `.env.example` to `.env.local` if no local file exists, then use the follow
 | Variable | Value |
 | --- | --- |
 | `AI_MODE` | Explicit `mock` or `live`. A missing or unknown mode is a configuration error |
-| `AI_PROVIDER` | `openai-compatible` or `anthropic` in live mode. Omitting it preserves the OpenAI-compatible default |
+| `AI_PROVIDER` | `openai-compatible`, `anthropic`, or `gemini-native` in live mode. Omitting it preserves the OpenAI-compatible default |
 | `AI_API_KEY` | Required for live. Private credential issued by the selected provider |
 | `AI_BASE_URL` | Required for live. HTTPS base for the chosen profile below |
+| `AI_GEMINI_AUTH_MODE` | Required for `gemini-native`. Use `google-api-key` or `xah-bearer` |
 | `AI_MODEL_FAST` | Required for live. Provider model ID for routine questions and simpler work |
 | `AI_MODEL_REASONING` | Required for live. Provider model ID for deeper follow-ups and evaluation. May equal `AI_MODEL_FAST` |
-| `AI_REASONING_EFFORT_FAST` | Optional `low`, `medium`, or `high`. Both profiles below start at `low` |
-| `AI_REASONING_EFFORT_REASONING` | Optional `low`, `medium`, or `high`. Both profiles below start at `medium` |
+| `AI_REASONING_EFFORT_FAST` | Optional `low`, `medium`, or `high`. Native Gemini also accepts `minimal` on supported pinned models |
+| `AI_REASONING_EFFORT_REASONING` | Same accepted levels as FAST, evaluated against the REASONING model |
 
 To switch providers, take the full profile below, set the selected provider's key in the local server environment and restart the server. A missing or blank effort lets the selected model use its default. Invalid live settings fail before transport. Keep `.env.local` Git-ignored and store credentials in server-only variables. The adapter rejects URL credentials, query strings, fragments and redirects.
 
-### Gemini or OpenAI-compatible
+### Google Gemini Native
+
+The adapter accepts the official HTTPS origin or its `/v1beta` base. It sends `POST /v1beta/models/{model}:generateContent` with a Google AI Studio API key in `x-goog-api-key`. Use a bare model ID. [GenerateContent reference](https://ai.google.dev/api/generate-content) · [Google API keys](https://ai.google.dev/gemini-api/docs/api-key)
+
+```dotenv
+AI_MODE=live
+AI_PROVIDER=gemini-native
+AI_GEMINI_AUTH_MODE=google-api-key
+AI_API_KEY=
+AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
+AI_MODEL_FAST=gemini-flash-lite-latest
+AI_MODEL_REASONING=gemini-flash-latest
+AI_REASONING_EFFORT_FAST=
+AI_REASONING_EFFORT_REASONING=
+AI_TIMEOUT_FAST_MS=30000
+AI_TIMEOUT_REASONING_MS=30000
+```
+
+Google lists both rolling aliases. Their backing versions can change, so leave both effort variables blank to use model defaults. For an explicitly approved pinned-model test, Google documents `gemini-3.5-flash-lite` with `minimal` and `gemini-3.8-flash` with `medium`, both with structured output. The adapter validates explicit levels against known model IDs and maps the values to `generationConfig.thinkingConfig.thinkingLevel` (for example, `MINIMAL` and `MEDIUM`). It omits thinking configuration with blank effort. [Model aliases](https://aistudio.google.com/docs/models#model-versions) · [Google Gemini Cookbook model listing](https://colab.research.google.com/github/google-gemini/cookbook/blob/main/quickstarts/Models.ipynb) · [Thinking levels](https://ai.google.dev/gemini-api/docs/thinking)
+
+### XAH Gemini Native
+
+Use an XAH credential. The adapter accepts `https://api.xah.io` or its `/v1beta` base and sends `Authorization: Bearer <XAH token>` to the documented native route. The XAH guide confirms the route, Bearer auth and a basic `contents[].parts[]` payload. It does not establish support for the two aliases below, `thinkingConfig`, `candidateCount`, `maxOutputTokens`, `responseMimeType` or `responseJsonSchema` on the configured model. Confirm the aliases with XAH before a smoke test. If either is unavailable, obtain approval for model IDs XAH confirms for the native endpoint. [XAH native provider routes](https://xah.io/llm-api/setup)
+
+```dotenv
+AI_MODE=live
+AI_PROVIDER=gemini-native
+AI_GEMINI_AUTH_MODE=xah-bearer
+AI_API_KEY=
+AI_BASE_URL=https://api.xah.io/v1beta
+AI_MODEL_FAST=gemini-flash-lite-latest
+AI_MODEL_REASONING=gemini-flash-latest
+AI_REASONING_EFFORT_FAST=
+AI_REASONING_EFFORT_REASONING=
+AI_TIMEOUT_FAST_MS=30000
+AI_TIMEOUT_REASONING_MS=30000
+```
+
+Each Gemini auth mode is restricted to its own origin. Configure the key issued for that origin. The adapter rejects mismatched hosts or base paths during setup and disables redirects. Gemini Native sends one candidate, a non-streaming request and `maxOutputTokens` of 640 (FAST question), 1,024 (REASONING question), or 3,072 (verdict). Confirm the effect of these caps on thinking and output completeness during a later live test.
+
+### OpenAI-compatible
 
 The adapter appends `/chat/completions` to the trusted HTTPS base including its version prefix. It sends one non-streaming request with Bearer auth, `max_completion_tokens`, `n: 1` and optional `reasoning_effort`. Models on other compatible services must support these fields and the OpenAI-style response envelope. [Chat Completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai#thinking)
 
@@ -69,7 +110,9 @@ Set `AI_MODE=mock` and restart the server to run locally without credentials. Th
 
 OpenAI-compatible responses require a single completed assistant choice with `finish_reason: "stop"` and JSON text. Anthropic responses require an assistant message with `stop_reason: "end_turn"`. The parser concatenates text blocks in order, discards `thinking` and `redacted_thinking`, and rejects unexpected blocks, refusal, truncation and empty output. [Claude stop reasons](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons)
 
-Both transports request JSON through the prompt and parse it strictly after receipt. Domain validators remain responsible for response shape, rubric, score bounds and evidence references. The imperative validators do not expose a JSON Schema to reuse as `output_config.format`. The Anthropic profile therefore relies on post-response validation and avoids a second schema that could drift from v1. [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+Gemini Native requests `responseMimeType: "application/json"` and sends `responseJsonSchema` for the War Room question and Final Verdict drafts. The projections reuse domain types and limits, bind the question to the current turn and persona, and use canonical rubric IDs and criterion counts in the verdict. They omit the v1 envelope, total score and practice notice. The provider accepts one candidate with `finishReason: "STOP"`, concatenates visible text parts, discards thinking parts, and rejects blocked, empty, malformed or truncated output. [Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output) · [GenerateContent reference](https://ai.google.dev/api/generate-content)
+
+OpenAI-compatible and Anthropic use prompt instructions to request JSON. All three live transports parse JSON strictly and use the same domain validators for evidence, rubric coverage and criterion score bounds. The scoring engine computes the total and sets the practice notice.
 
 The shared adapter caps the engine output target at 8,192 tokens, history at 16 entries, serialized payload at 128 KiB and response body at 256 KiB. A failed generation returns the sanitized BE-01 error for that attempt. Both HTTP routes apply the [Arena protections](./security.md) before invoking generation.
 
@@ -81,7 +124,7 @@ The shared adapter caps the engine output target at 8,192 tokens, history at 16 
 | Malformed, incomplete or invalid structured output | `AI_OUTPUT_INVALID` | 502 |
 | Invalid server request options or Anthropic 400/404/413/422 | `INTERNAL_ERROR` | 500 |
 
-Handlers use `AiProviderError.status` and `toResponseBody()` for the v1 error envelope. The adapter ignores raw upstream error bodies. Both transports log `ai_provider_request` with provider, sanitized model ID, purpose, effective `timeoutMs`, upstream HTTP status, timing and sanitized error code. Anthropic usage is recorded when available. The route logs separately record the public HTTP status. Logs exclude request and response content, credentials, transcript and thinking blocks. [Claude API errors](https://platform.claude.com/docs/en/api/errors)
+Handlers use `AiProviderError.status` and `toResponseBody()` for the v1 error envelope. The adapter ignores raw upstream error bodies. Live transports log `ai_provider_request` with provider, sanitized model ID, purpose, effective `timeoutMs`, upstream HTTP status, timing and sanitized error code. Gemini Native and Anthropic record numeric input, output and thinking token counts when available. The route logs separately record the public HTTP status. Logs exclude request and response content, credentials, transcript and thinking blocks. [Claude API errors](https://platform.claude.com/docs/en/api/errors)
 
 ## Timeout policy
 
@@ -99,7 +142,7 @@ AI_TIMEOUT_FAST_MS=60000
 AI_TIMEOUT_REASONING_MS=90000
 ```
 
-The provider deadline covers headers and response body for both transports. The adapter aborts transport on expiry, clears the timer when the request settles and returns `504 AI_TIMEOUT` for a local deadline. Network failures retain `503 AI_UNAVAILABLE`. Admission still counts the attempt toward the existing quota. In-flight requests occupy a concurrency slot and suppress duplicates. The guard releases the slot and failed snapshot reservation when the timed-out attempt settles. A later user-initiated request remains subject to the same limits.
+The provider deadline covers headers and response body for all live transports. The adapter aborts transport on expiry, clears the timer when the request settles and returns `504 AI_TIMEOUT` for a local deadline. Network failures retain `503 AI_UNAVAILABLE`. Admission still counts the attempt toward the existing quota. In-flight requests occupy a concurrency slot and suppress duplicates. The guard releases the slot and failed snapshot reservation when the timed-out attempt settles. A later user-initiated request remains subject to the same limits.
 
 The incoming body read deadline is 10 seconds, before AI generation begins. The application has no separate overall route deadline. End-to-end time includes ingress, body reading, application work and the provider wait. Mock E2E uses a 5-second HTTP client deadline inside a 45-second test budget. Earlier live diagnostics used a 35-second client deadline, which would end before either experimental provider deadline. Verify browser or API client, proxy and hosting execution limits before using a longer deadline. Hosting behavior at 60 or 90 seconds remains unverified.
 
@@ -107,9 +150,9 @@ A longer deadline gives the upstream more time to finish. Inference speed stays 
 
 ## Verification and live smoke prerequisites
 
-Run `npm test` for the mock provider, injected HTTP responses, both live transport configurations and domain regression coverage. Run `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:e2e` for project and backend HTTP checks. The automated tests require no provider connection.
+Run `npm test` for the mock provider, all three live transport configurations with injected HTTP responses, and domain regression coverage. Run `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:e2e` for project and backend HTTP checks. The automated tests require no provider connection.
 
-A controlled live smoke test requires an approved provider endpoint, a scoped credential, supported FAST and REASONING model IDs, outbound HTTPS access and an agreed spend limit. BE-08.2A observed roughly 60 seconds to complete a minimal Gemini request and a 30-second timeout on the War Room path. BE-08.2B validates Anthropic transport and domain behavior with stubs. Claude credential access, performance, output quality and token usage in production still require an approved live test.
+A controlled live smoke test requires an approved provider endpoint, a scoped credential, supported FAST and REASONING model IDs, outbound HTTPS access and an agreed spend limit. BE-08.2A observed roughly 60 seconds to complete a minimal Gemini request through the OpenAI-compatible transport and a 30-second timeout on the War Room path. BE-08.2B and BE-08.5A validate the Anthropic and Gemini native transports with stubs. Native live credential access, latency, output quality and token usage still require approved tests.
 
 ## War Room latency and live comparison
 

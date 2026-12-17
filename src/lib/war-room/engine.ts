@@ -4,6 +4,7 @@ import type { AiMode, QuestionRequest, QuestionResponse } from "@/contracts/aren
 import { validateGeneratedQuestion } from "@/contracts/arena-validation";
 import type { AiProvider, ModelPurpose } from "@/lib/ai/provider";
 import { AiProviderError } from "@/lib/ai/provider-error";
+import { questionOutputSchema } from "@/lib/ai/output-schema";
 import { buildQuestionPrompt } from "./prompt";
 
 export type QuestionProviderFactory = (mockQuestion: () => JudgeQuestion) => AiProvider;
@@ -49,6 +50,7 @@ export async function generateQuestion(
 ): Promise<QuestionResponse> {
   const promptStarted = performance.now();
   const prompt = buildQuestionPrompt(challenge, request);
+  const outputSchema = questionOutputSchema(prompt.turn);
   timing.promptConstructionMs = performance.now() - promptStarted;
   timing.systemPromptBytes = Buffer.byteLength(prompt.systemInstructions);
   timing.promptDataBytes = Buffer.byteLength(prompt.input);
@@ -65,6 +67,7 @@ export async function generateQuestion(
       systemInstructions: prompt.systemInstructions,
       input: prompt.input,
       maxOutputTokens: purpose === "fast" ? 640 : 1024,
+      outputSchema,
       validate(output) {
         const validationStarted = performance.now();
         try {

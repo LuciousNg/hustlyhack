@@ -131,7 +131,9 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── lib/
 │   │   ├── ai/
 │   │   │   ├── anthropic.ts
+│   │   │   ├── gemini.ts
 │   │   │   ├── index.ts
+│   │   │   ├── output-schema.ts
 │   │   │   ├── provider.ts
 │   │   │   ├── provider-error.ts
 │   │   │   └── provider-response.ts
@@ -163,6 +165,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   ├── backend.test.ts
 │   │   └── production-server.ts
 │   ├── evaluation.test.tsx
+│   ├── gemini-provider.test.tsx
 │   ├── scaffold.test.tsx
 │   ├── verdict-api.test.tsx
 │   └── war-room.test.tsx
@@ -243,19 +246,20 @@ On Windows PowerShell(or Terminal), replace the copy command with `Copy-Item .en
 | Variable | Purpose |
 | --- | --- |
 | AI_MODE | Explicit `live` or `mock`. The example selects `mock` |
-| AI_PROVIDER | `openai-compatible` (default when omitted) or `anthropic` in live mode |
+| AI_PROVIDER | `openai-compatible` (default when omitted), `anthropic`, or `gemini-native` in live mode |
 | AI_API_KEY | Server-only provider credential; never use a NEXT_PUBLIC_ prefix |
-| AI_BASE_URL | Required in live mode. Use the compatible HTTPS base before `/chat/completions`, or `https://api.anthropic.com` for native Messages |
+| AI_BASE_URL | Required in live mode. See the provider profile for the HTTPS origin and version path |
+| AI_GEMINI_AUTH_MODE | Required for native Gemini. `google-api-key` sends `x-goog-api-key` to Google. `xah-bearer` sends an XAH bearer token to XAH |
 | AI_MODEL_FAST | Provider's valid economical/fast model ID |
 | AI_MODEL_REASONING | Provider's valid evaluation/deep reasoning model ID; can match fast model |
-| AI_REASONING_EFFORT_FAST | Optional FAST effort. Both documented profiles use `low` |
-| AI_REASONING_EFFORT_REASONING | Optional REASONING effort. Both documented profiles use `medium` |
+| AI_REASONING_EFFORT_FAST | Optional FAST effort. `minimal` is available for supported pinned Gemini models |
+| AI_REASONING_EFFORT_REASONING | Optional REASONING effort. Supported levels depend on the provider and model |
 | AI_TIMEOUT_FAST_MS | Optional FAST provider deadline, 1,000–120,000 ms. Default 30,000 ms |
 | AI_TIMEOUT_REASONING_MS | Optional REASONING provider deadline, 1,000–120,000 ms. Default 30,000 ms |
 
 For an approved local live test, set `AI_TIMEOUT_FAST_MS=60000` and `AI_TIMEOUT_REASONING_MS=90000` in `.env.local` and restart. These values let the server wait longer for a response. Inference speed stays the same, and longer waits can keep generation slots occupied. Verify that the client, ingress and host allow the full request duration. [Timeout policy](./docs/ai-provider.md#timeout-policy)
 
-Use the [AI provider configuration guide](./docs/ai-provider.md) for the Gemini profile and the native Anthropic profile with `claude-haiku-5-5` for FAST and `claude-sonnet-5-5` for REASONING. Real credentials belong in the local server environment.
+The provider guide includes Google Gemini Native, XAH Gemini Native, OpenAI-compatible, Anthropic Native, and mock profiles. Native Gemini sends a JSON schema for question and verdict drafts. Both drafts still pass the existing domain validators. The native integration has mocked transport coverage. Gateway model availability and live operation still require an approved smoke test. [AI provider configuration guide](./docs/ai-provider.md)
 
 With the dev server running, request `/api/challenges` and `/api/challenges/campus-room-pilot` to inspect the catalog and the 35-minute Campus Room Booking Pilot brief. Both routes return the complete challenge, including the simulation rubric and provenance. The catalog uses local fixtures and needs no credentials.
 
