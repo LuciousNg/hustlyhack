@@ -1,11 +1,12 @@
 import { createAiProvider } from "@/lib/ai";
+import { protectArenaRequest } from "../protected-route";
 import { handleQuestion } from "./handler";
 
 export const runtime = "nodejs";
 
 export function POST(request: Request) {
-  return handleQuestion(request, (mockQuestion) => {
+  return protectArenaRequest("question", (generate) => handleQuestion(request, (mockQuestion) => {
     if (process.env.AI_MODE === "mock") return createAiProvider({ mock: { output: mockQuestion() } });
     return createAiProvider();
-  });
+  }, generate));
 }

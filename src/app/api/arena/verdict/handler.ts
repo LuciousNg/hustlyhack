@@ -3,6 +3,7 @@ import { validateVerdictRequest, validateVerdictResponse, type ValidationResult 
 import { AiProviderError } from "@/lib/ai/provider-error";
 import { getChallengeRepository } from "@/lib/challenge-repository";
 import { readArenaJson } from "../json-body";
+import { ArenaLimitError, runGeneration, type GenerateArenaResponse } from "../protection";
 
 type Evaluate = (input: VerdictRequest, state: "examining") => Promise<ValidationResult<VerdictResponse>>;
 
@@ -24,7 +25,11 @@ function errorResponse(code: keyof typeof messages) {
   });
 }
 
-export async function handleVerdict(request: Request, evaluate: Evaluate): Promise<Response> {
+export async function handleVerdict(
+  request: Request,
+  evaluate: Evaluate,
+  generate: GenerateArenaResponse = runGeneration,
+): Promise<Response> {
   try {
     const payload = await readArenaJson(request);
     if (!payload.ok) return errorResponse(payload.code);
@@ -33,14 +38,17 @@ export async function handleVerdict(request: Request, evaluate: Evaluate): Promi
     const checked = validateVerdictRequest(payload.json, catalog);
     if (!checked.ok) return errorResponse(checked.code);
 
-    // The contract carries an answered snapshot. Four validated turns qualify it to enter evaluation.
-    const evaluation = await evaluate(checked.value, "examining");
-    if (!evaluation.ok) return errorResponse(evaluation.code);
+    return await generate(checked.value, async () => {
+      // The contract carries an answered snapshot. Four validated turns qualify it to enter evaluation.
+      const evaluation = await evaluate(checked.value, "examining");
+      if (!evaluation.ok) return errorResponse(evaluation.code);
 
-    const response = validateVerdictResponse(evaluation.value, checked.value, catalog);
-    if (!response.ok) throw new AiProviderError("output");
-    return Response.json(response.value, { headers: noStore });
+      const response = validateVerdictResponse(evaluation.value, checked.value, catalog);
+      if (!response.ok) throw new AiProviderError("output");
+      return Response.json(response.value, { headers: noStore });
+    });
   } catch (error) {
+    if (error instanceof ArenaLimitError) return error.toResponse();
     if (error instanceof AiProviderError) {
       return Response.json(error.toResponseBody(), { status: error.status, headers: noStore });
     }

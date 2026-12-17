@@ -10,6 +10,8 @@ HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turn
 
 BE-01 defines the shared domain types, validators and API contracts. BE-02 serves the simulated challenge through `GET /api/challenges` and `GET /api/challenges/[id]`. BE-04 adds `POST /api/arena/question` for grounded questions and follow-ups. BE-06 exposes the BE-05 rubric engine through `POST /api/arena/verdict` after four answered turns. Follow the [PowerShell walkthrough](./docs/api-contract.md#manual-final-verdict-smoke-test-in-powershell) to test the full server flow with simulated AI.
 
+BE-07 adds process-local request limits, bounded AI concurrency and short duplicate suppression to both Arena POST routes. See the [security configuration and public deployment requirements](./docs/security.md).
+
 ## Problem
 
 Students often lack a realistic rehearsal before entering a contest: they may not know how judges interpret the rubric, what assumptions they will be challenged on, or which parts of their work need improvement. At the same time, contest organizers may have reusable briefs, rubrics and learning materials from prior seasons, subject to permission.
@@ -100,6 +102,8 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   ├── api/
 │   │   │   ├── arena/
 │   │   │   │   ├── json-body.ts
+│   │   │   │   ├── protected-route.ts
+│   │   │   │   ├── protection.ts
 │   │   │   │   ├── question/
 │   │   │   │   │   ├── handler.ts
 │   │   │   │   │   └── route.ts
@@ -147,6 +151,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 ├── tests/
 │   ├── ai-provider.test.tsx
 │   ├── arena-contracts.test.tsx
+│   ├── arena-protection.test.tsx
 │   ├── challenges.test.tsx
 │   ├── evaluation.test.tsx
 │   ├── scaffold.test.tsx
@@ -159,6 +164,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
     ├── evaluation.md
     ├── HACK@HUSTLY-Booklet.pdf
     ├── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
+    ├── security.md
     └── verdict-http-example.json
 ```
 

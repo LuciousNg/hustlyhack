@@ -60,7 +60,7 @@ All fields below are required unless explicitly marked optional. Array element f
 | Verdict details | strengths/gaps: 0..5 strings; limitations: 1..5 strings; all up to 2,000 units; observed references: 1..5 per criterion; highlights: 1..4 valid references |
 | Actions | 3..5, priority consecutive 1..N in array order, text up to 2,000; 1..10 distinct canonical criterion IDs per action |
 | Challenge list | 0..100 complete Challenge objects, unique IDs; no pagination/filter parameters in v1 |
-| POST transport | JSON object only, `Content-Type: application/json`. Both POST endpoints enforce the 128 KiB raw UTF-8 body cap before JSON parsing |
+| POST transport | JSON object only, `Content-Type: application/json`. Both POST endpoints enforce the 128 KiB raw UTF-8 body cap and a 10-second read deadline before JSON parsing |
 
 Offsets are **zero-based UTF-16 indices**, end-exclusive, into exact untrimmed submission/answer text. They are not UTF-8 byte offsets or Unicode code-point offsets. For example, `"  🧪 pilot".slice(2, 4)` is `"🧪"`. No invented quotes; answer references resolve by one-based question turn. A question can cite only submission text or **earlier** answered turns, never its own/future answer. Verdict references may cite any answered turn.
 
@@ -98,24 +98,24 @@ The client can store the response question as `pendingQuestion`. After the stude
 
 Send the same four request fields to `POST /api/arena/verdict` after the fourth answer. The handler checks the catalog ID, submission, ordered turns, canonical personas and exact evidence references before it invokes evaluation. Four valid answered turns qualify the snapshot for the engine's `examining` context. There is no client `state` field. The server then validates the outgoing `VerdictResponse` and responds with `Cache-Control: no-store`.
 
-For each score row, join `verdict.criteria[].criterionId` to `challenge.rubric.criteria[].id` from `GET /api/challenges/[id]` to display the criterion name, weight and scale. Display the server's `verdict.totalScore` and practice notice. In mock mode, show **Simulated AI** and treat the placeholder scores as demonstrations of the format. After success the client can store `verdict` and advance the local session to `completed`. This endpoint has no replay protection, so re-sending the same snapshot can start another evaluation.
+For each score row, join `verdict.criteria[].criterionId` to `challenge.rubric.criteria[].id` from `GET /api/challenges/[id]` to display the criterion name, weight and scale. Display the server's `verdict.totalScore` and practice notice. In mock mode, show **Simulated AI** and treat the placeholder scores as demonstrations of the format. After success the client can store `verdict` and advance the local session to `completed`. Short duplicate suppression applies to both Arena POST endpoints in the same process. A submission can be evaluated again after the cooldown, on another instance or after a restart. [Protection scope](./security.md#duplicate-requests-and-session-integrity)
 
 ### Errors
 
 | HTTP | `error.code` | Meaning |
 | --- | --- | --- |
-| 400 | INVALID_JSON / VALIDATION_ERROR | Malformed JSON / wrong shape, unsupported fields, bounds, ordering or evidence |
+| 400 | INVALID_JSON / VALIDATION_ERROR | Malformed or incomplete body / wrong shape, unsupported fields, bounds, ordering or evidence |
 | 404 | CHALLENGE_NOT_FOUND | Well-formed ID absent from canonical catalog |
 | 409 | INVALID_SESSION_STATE | Question after four answers, verdict before four answers, or illegal lifecycle transition |
 | 413 | PAYLOAD_TOO_LARGE | Raw request body exceeds 128 KiB |
 | 415 | UNSUPPORTED_MEDIA_TYPE | Unsupported Content-Type |
-| 429 | RATE_LIMITED | Upstream provider rate limit |
+| 429 | RATE_LIMITED | Local request rate, AI concurrency, hourly generation allowance, duplicate snapshot or fingerprint capacity, or upstream rate limit |
 | 502 | AI_OUTPUT_INVALID | Provider output fails structural/contextual validation |
 | 503 | AI_UNAVAILABLE | Provider missing/unconfigured or temporarily unavailable |
 | 504 | AI_TIMEOUT | Provider exceeded bounded deadline |
 | 500 | INTERNAL_ERROR | Sanitized unexpected failure or invalid server-owned fixture |
 
-Error shape: `{error: {code, message, issues?, retryAfterSeconds?}}`. `code` is exactly an allowlisted code; `message` is nonblank, ≤300 units. Optional `issues` contains 1..20 `{path, message}` entries (path ≤200, message ≤300 units). Optional integer `retryAfterSeconds` is 1..3,600 and only allowed for RATE_LIMITED/AI_UNAVAILABLE; future transport should match a `Retry-After` header. No 401/403 contract is invented without an auth implementation.
+The error body has shape `{error: {code, message, issues?, retryAfterSeconds?}}`. `code` comes from the allowlist and `message` is nonblank and at most 300 units. Optional `issues` contains 1..20 `{path, message}` entries (path ≤200, message ≤300 units). The optional integer `retryAfterSeconds` is 1..3,600 and applies to `RATE_LIMITED` and `AI_UNAVAILABLE`. Local limits return a matching `Retry-After` header and `retryAfterSeconds`. Both Arena POST endpoints attach a server-generated `X-Request-ID` and `Cache-Control: no-store` to handled responses.
 
 Validation helpers return internal `{ok: true, value}` or `{ok: false, code, issues}` results. The verdict handler returns allowlisted error codes and messages, with `AI_OUTPUT_INVALID` and HTTP 502 for invalid provider output. The adapter sends one bounded request per evaluation and propagates failures without automatic retry.
 
@@ -263,7 +263,7 @@ $requestJson
 $result | ConvertTo-Json -Depth 12
 ```
 
-Expect HTTP 409 with `INVALID_SESSION_STATE` after three answers and HTTP 200 with `mode: "mock"` after four. The mock scorecard contains three placeholder scores of 0/5 and a total of 0/100. Stop the server with Ctrl+C and close the dedicated window when finished. The [captured HTTP exchange](./verdict-http-example.json) contains the full request and response from this run. The nonzero score in the [engine example](./evaluation.md#example) comes from an injected test fixture.
+Expect HTTP 409 with `INVALID_SESSION_STATE` after three answers and HTTP 200 with `mode: "mock"` after four. The mock scorecard contains three placeholder scores of 0/5 and a total of 0/100. For a fresh run, change `sessionId` or wait for the duplicate cooldown. Stop the server with Ctrl+C and close the dedicated window when finished. The [captured HTTP exchange](./verdict-http-example.json) contains the full request and response from this run. The nonzero score in the [engine example](./evaluation.md#example) comes from an injected test fixture.
 
 ## Session lifecycle
 
@@ -291,4 +291,4 @@ In the BE-01 mock example: evidence `2/5 × 60 = 24`, feasibility `3/5 × 40 = 2
 
 ## Verification scope
 
-`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers the catalog and GET handlers. `tests/war-room.test.tsx` covers the question handler with mocks and stubs. `tests/evaluation.test.tsx` verifies the internal verdict engine. `tests/verdict-api.test.tsx` covers the handler with a full mock War Room session, a nonzero total through a stubbed provider and safe HTTP errors. Hosted rate and spend controls and live evaluation quality remain pending.
+`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers the catalog and GET handlers. `tests/war-room.test.tsx` covers the question handler with mocks and stubs. `tests/evaluation.test.tsx` verifies the internal verdict engine. `tests/verdict-api.test.tsx` covers the handler with a full mock War Room session, a nonzero total through a stubbed provider and safe HTTP errors. `tests/arena-protection.test.tsx` covers limits, concurrent requests, body validation and prompt and error boundaries. Hosted rate and spend controls and live evaluation quality remain pending.

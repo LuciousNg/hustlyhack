@@ -1,6 +1,8 @@
 import { LIMITS } from "@/contracts/arena-api";
 
-export async function readArenaJson(request: Request) {
+const BODY_READ_TIMEOUT_MS = 10_000;
+
+export async function readArenaJson(request: Request, timeoutMs = BODY_READ_TIMEOUT_MS) {
   const mediaType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
   if (mediaType !== "application/json") return { ok: false, code: "UNSUPPORTED_MEDIA_TYPE" } as const;
 
@@ -14,6 +16,11 @@ export async function readArenaJson(request: Request) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0;
   let text = "";
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    void reader.cancel().catch(() => {});
+  }, timeoutMs);
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -25,12 +32,14 @@ export async function readArenaJson(request: Request) {
       }
       text += decoder.decode(value, { stream: true });
     }
+    if (timedOut) return { ok: false, code: "INVALID_JSON" } as const;
     const json: unknown = JSON.parse(text + decoder.decode());
     return { ok: true, json } as const;
   } catch {
     void reader.cancel().catch(() => {});
     return { ok: false, code: "INVALID_JSON" } as const;
   } finally {
+    clearTimeout(timeout);
     reader.releaseLock();
   }
 }

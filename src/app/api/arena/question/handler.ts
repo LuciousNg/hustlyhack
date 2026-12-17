@@ -4,6 +4,7 @@ import { AiProviderError } from "@/lib/ai/provider-error";
 import { getChallengeRepository } from "@/lib/challenge-repository";
 import { generateQuestion, type QuestionPerformance, type QuestionProviderFactory } from "@/lib/war-room/engine";
 import { readArenaJson } from "../json-body";
+import { ArenaLimitError, runGeneration, type GenerateArenaResponse } from "../protection";
 
 const messages = {
   UNSUPPORTED_MEDIA_TYPE: "Send the request as application/json.",
@@ -35,7 +36,11 @@ function milliseconds(time: number | undefined) {
   return time === undefined ? null : Math.round(time * 100) / 100;
 }
 
-export async function handleQuestion(request: Request, makeProvider: QuestionProviderFactory): Promise<Response> {
+export async function handleQuestion(
+  request: Request,
+  makeProvider: QuestionProviderFactory,
+  generate: GenerateArenaResponse = runGeneration,
+): Promise<Response> {
   const started = performance.now();
   const timing: QuestionPerformance = {};
   let requestValidationMs: number | undefined;
@@ -46,14 +51,20 @@ export async function handleQuestion(request: Request, makeProvider: QuestionPro
     if (!prepared.ok) {
       response = errorResponse(prepared.code);
     } else {
-      const body = await generateQuestion(prepared.request, prepared.challenge, makeProvider, timing);
-      response = Response.json(body, { headers: { "Cache-Control": "no-store" } });
+      response = await generate(prepared.request, async () => {
+        const body = await generateQuestion(prepared.request, prepared.challenge, makeProvider, timing);
+        return Response.json(body, { headers: { "Cache-Control": "no-store" } });
+      });
     }
   } catch (error) {
     requestValidationMs ??= performance.now() - started;
-    response = error instanceof AiProviderError
-      ? Response.json(error.toResponseBody(), { status: error.status })
-      : errorResponse("INTERNAL_ERROR");
+    if (error instanceof ArenaLimitError) {
+      response = error.toResponse();
+    } else if (error instanceof AiProviderError) {
+      response = Response.json(error.toResponseBody(), { status: error.status });
+    } else {
+      response = errorResponse("INTERNAL_ERROR");
+    }
   }
 
   console.info(JSON.stringify({

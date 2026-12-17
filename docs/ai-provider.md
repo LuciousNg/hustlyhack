@@ -35,7 +35,7 @@ AI_REASONING_EFFORT_REASONING=medium
 
 ## Validation and failure handling
 
-Live results must contain exactly one completed assistant choice with `finish_reason: "stop"`, no refusal and JSON text in `message.content`. The adapter parses the HTTP envelope and then parses the model text. The caller's validator checks the parsed value before use. Blank content, truncation, malformed JSON, invalid shape and validator failures map to `AI_OUTPUT_INVALID`. This path uses instructions and local validation, so API-level JSON Schema support is optional.
+Live results must contain exactly one completed assistant choice with `finish_reason: "stop"`, no refusal and JSON text in `message.content`. The adapter parses the HTTP envelope and then parses the model text. The caller's validator checks the parsed value before use. Blank content, truncation, malformed JSON, invalid shape and validator failures map to `AI_OUTPUT_INVALID`. This path uses instructions and local validation, so API-level JSON Schema support is optional. Both HTTP routes apply the [Arena protections](./security.md) before starting provider work.
 
 The adapter bounds generation to 1–8,192 completion tokens, 16 history entries, a 128 KiB serialized request and a 256 KiB provider response. The deadline defaults to 30 seconds, can be set from 1 to 60,000 ms, and covers receipt of headers and reading the response body. An abort ends the request when possible. A remote provider may still finish an already received request, so there is no automatic retry or live-to-mock fallback.
 
