@@ -21,7 +21,7 @@ export default function HomePage() {
         </p>
         <p className="max-w-2xl leading-relaxed text-[var(--arena-text-secondary)]">
           Try the Campus Room Booking Pilot for a timed sprint and four questions.
-          The War Room shows whether the panel is live or simulated. Scorecards are pending.
+          Review your scorecard, check the cited evidence and choose what to practice next.
         </p>
       </div>
 

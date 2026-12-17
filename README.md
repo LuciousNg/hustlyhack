@@ -8,7 +8,7 @@ HUSTLY SHADOW-ARENA is an ENHANCE product proposal for HACK@HUSTLY 2026. It turn
 
 **Status** — The frontend includes the challenge catalog, challenge details and Solo Sprint with browser-local draft persistence. The server supports challenge discovery, grounded War Room questions, adaptive follow-ups and weighted Final Verdict evaluation in mock and live modes.
 
-The War Room uses the server catalog and question API. The interface stops at **Ready for verdict**. The verdict screen, live end-to-end verification and public deployment remain pending.
+The War Room uses the server catalog, question API and verdict API. After four answers you can review a validated scorecard and revise your draft. Live end-to-end verification and public deployment remain pending.
 
 ### Try Solo Sprint
 
@@ -22,7 +22,13 @@ Set `AI_MODE=mock` on the server for a credential-free rehearsal. Choose **Campu
 
 The header shows **Simulated AI (Mock)** or **Live AI** from validated response metadata. The Investor asks an opening question and follows up on your answer. The Skeptic and Technical Judge then take one turn each. Answers allow up to 4,000 UTF-16 code units. Retry preserves your text. After a rate limit, wait before retrying.
 
-Each question request includes the original submission and previously answered turns. The fourth answer completes the in-memory transcript without a fifth question or a verdict request. Leaving or reloading clears the transcript and returns you to the saved Sprint draft.
+Each question request includes the original submission and previously answered turns. The fourth answer completes the in-memory transcript. Leaving or reloading clears the transcript and returns you to the saved Sprint draft.
+
+### Review the Final Verdict
+
+Choose **Get Final Verdict** to submit the four answered turns and original text to `POST /api/arena/verdict`. The shared contract checks the weighted total, criterion IDs, evidence quotes and action priorities before the scorecard opens. If the request fails, **Retry** resends the same transcript. Mock mode shows placeholder scores of 0/100 for demonstration only.
+
+Review the rubric, expand **War Room Transcript Highlights** and use the prioritized practice actions to revise your work. **Improve & Retry** keeps your draft, resets the Sprint timer and clears the scorecard and answers. The next War Room starts with a new session ID. No practice history is stored.
 
 ### Backend APIs
 
@@ -162,6 +168,8 @@ The tree shows the application, tests and documentation. Generated files, depend
 │   │       ├── sprint-session.tsx
 │   │       ├── sprint-workspace.tsx
 │   │       ├── types.ts
+│   │       ├── verdict.ts
+│   │       ├── verdict-view.tsx
 │   │       ├── war-room.ts
 │   │       └── war-room-view.tsx
 │   ├── hooks/
@@ -206,6 +214,7 @@ The tree shows the application, tests and documentation. Generated files, depend
 │   ├── scaffold.test.tsx
 │   ├── ui-foundation.test.tsx
 │   ├── verdict-api.test.tsx
+│   ├── verdict-ui.test.tsx
 │   ├── war-room.test.tsx
 │   └── war-room-ui.test.tsx
 └── docs/

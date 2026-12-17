@@ -9,7 +9,7 @@ test("home links to Arena and explains the practice scope", () => {
   const html = renderToStaticMarkup(<HomePage />);
   assert.match(html, /<h1\b[^>]*>Prepare to defend your work\.<\/h1>/);
   assert.match(html, /href="\/arena"/);
-  assert.match(html, /Scorecards are pending/);
+  assert.match(html, /Review your scorecard/);
 });
 
 test("Arena distinguishes War Room and sprint-only challenges", () => {

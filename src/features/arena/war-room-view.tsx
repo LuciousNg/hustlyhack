@@ -2,7 +2,9 @@
 
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Badge, Button, Card, Dialog, ErrorState, LoadingState, Textarea } from "@/components/ui";
-import { LIMITS, TURN_PERSONAS, type AiMode } from "@/contracts/arena-api";
+import { LIMITS, TURN_PERSONAS, type AiMode, type VerdictResponse, type VerdictRequest } from "@/contracts/arena-api";
+import { requestVerdict } from "./verdict";
+import { VerdictRequestPanel } from "./verdict-view";
 import { JUDGE_PERSONAS, type Challenge, type JudgePersona, type JudgeQuestion } from "@/types/arena";
 import { answered, initialRoom, requestQuestion, roomReducer, validAnswer } from "./war-room";
 
@@ -62,9 +64,14 @@ export function QuestionBlock({ question }: { question: JudgeQuestion }) {
   );
 }
 
-type Props = { challenge: Challenge; submission: string; onExit: () => void };
+type Props = {
+  challenge: Challenge;
+  submission: string;
+  onExit: () => void;
+  onVerdict: (response: VerdictResponse, turns: VerdictRequest["turns"]) => void;
+};
 
-export function WarRoom({ challenge, submission, onExit }: Props) {
+export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
   const [room, dispatch] = useReducer(roomReducer, initialRoom);
   const [leaving, setLeaving] = useState(false);
   const sessionId = useRef("");
@@ -76,6 +83,31 @@ export function WarRoom({ challenge, submission, onExit }: Props) {
   const nextIndex = pending?.turn ?? 0;
   const active = loading ? TURN_PERSONAS[nextIndex] : pending?.persona;
   const send = () => dispatch({ type: "send" });
+  const inFlight = useRef<AbortController | null>(null);
+  const [evaluating, setEvaluating] = useState(false);
+  const [verdictError, setVerdictError] = useState<string>();
+
+  useEffect(() => () => inFlight.current?.abort(), []);
+
+  async function evaluate() {
+    if (!ready || !mode || inFlight.current) return;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    setEvaluating(true);
+    setVerdictError(undefined);
+    const result = await requestVerdict(
+      { sessionId: sessionId.current, challengeId: challenge.id, submission, turns },
+      challenge, mode, AbortSignal.any([controller.signal, AbortSignal.timeout(130_000)]),
+    );
+    if (controller.signal.aborted) return;
+    if (result.ok) {
+      onVerdict(result.value, turns);
+      return;
+    }
+    inFlight.current = null;
+    setEvaluating(false);
+    setVerdictError(result.message);
+  }
 
   useEffect(() => {
     if (room.status !== "loading") return;
@@ -181,10 +213,7 @@ export function WarRoom({ challenge, submission, onExit }: Props) {
           </section>
         )}
         {ready && (
-          <Card className="p-5">
-            <h2 className="text-xl font-semibold">Ready for verdict</h2>
-            <p>All four answers are in this transcript. Review them above. This screen does not request a score.</p>
-          </Card>
+          <VerdictRequestPanel loading={evaluating} error={verdictError} onRequest={evaluate} />
         )}
       </section>
       <footer className="flex flex-wrap items-center justify-between gap-3">

@@ -1,3 +1,6 @@
+import type { VerdictResponse } from "@/contracts/arena-api";
+import type { WarRoomTurn } from "@/types/arena";
+
 export const MAX_CHARACTERS = 6000;
 
 export function draftError(draft: string) {
@@ -7,7 +10,7 @@ export function draftError(draft: string) {
   }
 }
 
-type Phase = "browsing" | "briefing" | "sprinting" | "submitting" | "war_room" | "verdict";
+type Phase = "browsing" | "briefing" | "sprinting" | "submitting" | "war_room";
 
 export interface SprintDraft {
   draft: string;
@@ -17,11 +20,14 @@ export interface SprintDraft {
 
 export type Session = SprintDraft & (
   | { phase: Phase }
+  | { phase: "verdict"; response: VerdictResponse; turns: WarRoomTurn[] }
   | { phase: "error"; message: string; recoverTo: Phase }
 );
 
 type Action =
-  | { type: "brief" | "review" | "edit" | "verdict" | "recover" }
+  | { type: "brief" | "review" | "edit" | "recover" }
+  | { type: "verdict"; response: VerdictResponse; turns: WarRoomTurn[] }
+  | { type: "improve"; minutes: number }
   | { type: "sprint"; saved?: SprintDraft }
   | { type: "write"; draft: string }
   | { type: "run" | "pause" | "confirm"; now: number }
@@ -49,6 +55,10 @@ export function parseDraft(raw: string, duration: number, now: number): SprintDr
 }
 
 export function sessionReducer(state: Session, action: Action): Session {
+  if (state.phase === "verdict") {
+    if (action.type !== "improve") return state;
+    return { ...initialSession(action.minutes), phase: "sprinting", draft: state.draft };
+  }
   if (state.phase === "error") {
     if (action.type !== "recover") return state;
     const { draft, remainingMs, deadline, recoverTo } = state;
@@ -90,7 +100,9 @@ export function sessionReducer(state: Session, action: Action): Session {
       }
       break;
     case "verdict":
-      if (state.phase === "war_room") return { ...state, phase: "verdict" };
+      if (state.phase === "war_room") {
+        return { ...state, phase: "verdict", response: action.response, turns: action.turns };
+      }
       break;
     case "fail":
       return { ...state, phase: "error", recoverTo: state.phase, message: action.message };

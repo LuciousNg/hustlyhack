@@ -8,6 +8,7 @@ import { getProvenanceMeta } from "./challenges";
 import { draftError, MAX_CHARACTERS, timeLeft } from "./session";
 import { SprintSession, useSession } from "./sprint-session";
 import { WarRoom } from "./war-room-view";
+import { VerdictView } from "./verdict-view";
 import type { ChallengeDetail } from "./types";
 
 type Props = { challenge: ChallengeDetail };
@@ -187,9 +188,21 @@ function WorkspaceBody({ challenge }: Props) {
   const { state, dispatch } = useSession();
   const [open, setOpen] = useState(false);
   const source = getProvenanceMeta(challenge.provenance);
+  const title = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(state.phase);
+  useEffect(() => {
+    if (previous.current === "verdict") title.current?.focus();
+    previous.current = state.phase;
+  }, [state.phase]);
+
+  if (state.phase === "verdict" && challenge.serverChallenge) {
+    return <VerdictView challenge={challenge.serverChallenge} response={state.response} turns={state.turns}
+      onRetry={() => dispatch({ type: "improve", minutes: challenge.durationMinutes })} />;
+  }
 
   if (state.phase === "war_room" && challenge.serverChallenge) {
     return <WarRoom challenge={challenge.serverChallenge} submission={state.draft}
+      onVerdict={(response, turns) => dispatch({ type: "verdict", response, turns })}
       onExit={() => dispatch({ type: "edit" })} />;
   }
 
@@ -205,7 +218,7 @@ function WorkspaceBody({ challenge }: Props) {
       </nav>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.5rem]">Solo Sprint</h1>
+          <h1 ref={title} tabIndex={-1} className="text-3xl font-semibold tracking-tight sm:text-[2.5rem]">Solo Sprint</h1>
           <p className="font-medium">{challenge.title}</p>
           <Badge label={source.label} tone={source.tone} />
         </div>

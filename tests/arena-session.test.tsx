@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import example from "../docs/verdict-http-example.json";
+import { validateVerdictRequest, validateVerdictResponse } from "../src/contracts/arena-validation";
+import { getChallengeRepository } from "../src/lib/challenge-repository";
 import {
   initialSession,
   MAX_CHARACTERS,
@@ -19,7 +22,6 @@ test("session requires briefing, review and confirmation in order", () => {
   assert.equal(sprint.phase, "sprinting");
   assert.equal(reduce(home, { type: "sprint" }), home);
   assert.equal(reduce(written, { type: "confirm", now: 10 }), written);
-  assert.equal(reduce(written, { type: "verdict" }), written);
   const review = reduce(written, { type: "review" });
   assert.equal(review.phase, "submitting");
   assert.deepEqual(reduce(review, { type: "edit" }), written);
@@ -27,7 +29,18 @@ test("session requires briefing, review and confirmation in order", () => {
   assert.equal(room.phase, "war_room");
   assert.equal(reduce(room, { type: "write", draft: "" }), room);
   assert.deepEqual(reduce(room, { type: "edit" }), written);
-  assert.equal(reduce(room, { type: "verdict" }).phase, "verdict");
+  const catalog = getChallengeRepository().listChallenges();
+  const request = validateVerdictRequest(example.request, catalog);
+  assert.ok(request.ok);
+  const result = validateVerdictResponse(example.response, request.value, catalog);
+  assert.ok(result.ok);
+  const action = { type: "verdict" as const, response: result.value, turns: request.value.turns };
+  assert.equal(reduce(written, action), written);
+  const scored = reduce(room, action);
+  assert.equal(scored.phase, "verdict");
+  assert.deepEqual(reduce(scored, { type: "improve", minutes: 35 }), {
+    phase: "sprinting", draft: written.draft, deadline: null, remainingMs: 2100000,
+  });
 });
 
 test("invalid drafts stay editable and pasted text is never truncated", () => {
