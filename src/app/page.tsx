@@ -11,7 +11,7 @@ const steps = [
 
 export default function HomePage() {
   return (
-    <article className="arena-home flex w-full min-w-0 flex-col justify-center">
+    <article className="arena-home arena-home-ground flex w-full min-w-0 flex-col justify-center">
       <section aria-labelledby="home-heading"
         className="grid flex-1 items-center gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16 lg:py-10">
         <header className="arena-choreo-lead space-y-6 sm:space-y-8">
@@ -33,12 +33,12 @@ export default function HomePage() {
         <RehearsalPreview />
       </section>
 
-      <div className="border-t border-[var(--arena-border-subtle)] py-6 sm:py-8">
+      <div className="py-5 sm:py-7">
         <section
           id="workflow"
           tabIndex={-1}
           aria-labelledby="workflow-title"
-          className="scroll-mt-4 rounded-xl border border-transparent p-4 transition-[border-color,background-color,box-shadow] duration-200 sm:p-5"
+          className="arena-surface-card scroll-mt-4 rounded-xl border border-[var(--arena-border-subtle)] bg-[var(--arena-bg-surface)]/80 p-5 transition-[border-color,background-color,box-shadow] duration-200 sm:p-6"
         >
           <h2 id="workflow-title" className="mb-4 text-sm font-medium text-[var(--arena-text-secondary)]">
             How the 4-step rehearsal works

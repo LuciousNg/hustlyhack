@@ -27,12 +27,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[74rem] flex-1 px-5 py-6 text-[var(--arena-text-primary)] sm:px-8 sm:py-10 has-[.arena-home]:flex has-[.arena-home]:py-0"
+            className="mx-auto w-full max-w-[90rem] flex-1 px-5 py-6 text-[var(--arena-text-primary)] sm:px-8 sm:py-10 lg:px-16 has-[.arena-home]:flex has-[.arena-home]:py-0"
           >
             {children}
           </main>
           <footer className="border-t border-[var(--arena-border-subtle)]">
-            <p className="mx-auto w-full max-w-[74rem] px-5 py-5 text-sm text-[var(--arena-text-muted)] sm:px-8">
+            <p className="mx-auto w-full max-w-[90rem] px-5 py-5 text-sm text-[var(--arena-text-muted)] sm:px-8 lg:px-16">
               An independent HACK@HUSTLY 2026 proposal. No official integration or endorsement is claimed.
             </p>
           </footer>

@@ -13,7 +13,7 @@ export function SiteHeader() {
 
   return (
     <header className="border-b border-[var(--arena-border-subtle)] bg-[var(--arena-bg-canvas)] text-[var(--arena-text-primary)]">
-      <div className="mx-auto flex max-w-[74rem] flex-wrap items-center justify-between gap-2 px-5 py-3 sm:px-8 sm:py-3.5">
+      <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-2 px-5 py-3 sm:px-8 sm:py-3.5 lg:px-16">
         <Link
           href="/"
           className="arena-nav-link inline-flex min-h-11 items-center gap-2 rounded-md text-xs font-bold tracking-tight hover:text-[var(--arena-accent-primary)] sm:gap-3 sm:text-base"

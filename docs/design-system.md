@@ -26,19 +26,19 @@ Core principles (guided by `ui-ux-pro-max` and `AGENTS.md` §4.1):
 
 ## 3. Color Palette & Semantic Tokens
 
-Use one dark theme across the app. Pair the neutral Astryx provider in dark mode with `color-scheme: dark` regardless of OS preference. Define colors in `src/app/globals.css` and reference semantic tokens in components.
+Use one dark theme across the app, modeled on Hallmark's dark-instrument discipline ("depth is lightness, never spotlight or bloom"): a deep midnight-slate canvas to every edge, stepped upward in clean lightness tiers without radial halos or glow on workflow screens (`/arena`, Detail, Solo Sprint, War Room, Final Verdict). The public entry page (`/`) adds a scoped, masked architectural grid (`.arena-home-ground`) cleared behind the hero headline so visual depth never leaks into practice screens. Pair the neutral Astryx provider in dark mode with `color-scheme: dark` regardless of OS preference. Define colors in `src/app/globals.css` and reference semantic tokens in components.
 
 ### Surfaces and controls
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--arena-bg-canvas` | `#0b1018` | Page canvas |
-| `--arena-bg-surface` | `#121b28` | Workspace and preview |
-| `--arena-bg-subtle` | `#192536` | Raised surface |
-| `--arena-text-primary` | `#f1f5fa` | Headings and body, 14.11:1 on the raised surface |
-| `--arena-text-secondary` | `#afbed0` | Supporting copy, 8.17:1 on the raised surface |
-| `--arena-text-muted` | `#98aabe` | Hints and captions, 6.50:1 on the raised surface |
-| `--arena-border-subtle` | `#2c394b` | Decorative dividers only |
+| `--arena-bg-canvas` | `#090e18` | Page canvas (`oklch(14% 0.032 258)`) |
+| `--arena-bg-surface` | `#111a2b` | Workspace and preview (`+4.5%` lightness) |
+| `--arena-bg-subtle` | `#19253b` | Raised surface (`+4.5%` lightness) |
+| `--arena-text-primary` | `#f1f5fa` | Headings and body, >13:1 on raised surface |
+| `--arena-text-secondary` | `#afbed0` | Supporting copy, >7.5:1 on raised surface |
+| `--arena-text-muted` | `#98aabe` | Hints and captions, >6:1 on raised surface |
+| `--arena-border-subtle` | `#26344c` | Hairline dividers and card boundaries |
 | `--arena-border-strong` | `#687f99` | Control boundaries, 3.74:1 on the raised surface |
 | `--arena-accent-primary` | `#92bcff` | Links and primary fills, 7.99:1 on the raised surface |
 | `--arena-accent-primary-hover` | `#b8d4ff` | Primary hover |
@@ -82,7 +82,7 @@ Append `-fg`, `-bg` or `-border` to the prefix. Pair color with a visible status
 
 - **Spacing Grid:** 4px base (`4px, 8px, 12px, 16px, 24px, 32px, 48px, 64px`). Interactive controls maintain at least `8px` (`0.5rem`) separation to prevent mis-taps.
 - **Container & Breakpoints:**
-  - Header, footer and Home use `74rem`. Workflow pages use `64rem` (`1024px`, `max-w-5xl`), centered with responsive horizontal gutters (`1.25rem` / `20px` on `375px` mobile, `2rem` / `32px` on `sm:` `>= 640px`).
+  - Header, footer, Home, and workflow pages share a single `90rem` (`1440px`) capped container with responsive horizontal gutters (`1.25rem` / `20px` mobile, `2rem` / `32px` tablet, `4rem` / `64px` desktop `lg:`), yielding `1312px` content width at `1440px` and wide balanced margins at `1920px`.
   - Breakpoints: `375px` (narrow mobile baseline), `640px` (`sm`), `768px` (`md`), `1024px` (`lg`), `1280px` (`xl`).
   - `overflow-x: clip` on `html` and `body` to guarantee zero horizontal scroll without breaking sticky positioning.
 - **Border Radius:**

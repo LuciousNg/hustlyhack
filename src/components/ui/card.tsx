@@ -18,8 +18,8 @@ export function Card({
 }: CardProps) {
   const surfaceClass =
     variant === "subtle"
-      ? "bg-[var(--arena-bg-subtle)] border-[var(--arena-border-subtle)]"
-      : "bg-[var(--arena-bg-surface)] border-[var(--arena-border-subtle)]";
+      ? "bg-[var(--arena-bg-subtle)] border-[var(--arena-border-subtle)] arena-surface-card"
+      : "bg-[var(--arena-bg-surface)] border-[var(--arena-border-subtle)] arena-surface-card";
 
   return (
     <AstryxCard

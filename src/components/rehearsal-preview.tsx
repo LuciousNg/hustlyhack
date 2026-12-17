@@ -60,26 +60,7 @@ export function RehearsalPreview() {
 
   return (
     <aside aria-labelledby="preview-title" className="arena-choreo-card relative isolate min-w-0">
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 780 620"
-        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 hidden w-[135%] max-w-none -translate-1/2 text-[var(--arena-border-subtle)] lg:block"
-      >
-        {Array.from({ length: 15 }, (_, i) => (
-          <ellipse
-            key={i}
-            cx="390"
-            cy="310"
-            rx={270 + i * 7}
-            ry={195 + i * 6}
-            transform={`rotate(${-28 + i * 2} 390 310)`}
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity={0.72 - i * 0.04}
-          />
-        ))}
-      </svg>
-      <div className="overflow-clip rounded-xl border border-[var(--arena-border-subtle)] bg-[var(--arena-bg-surface)] shadow-[var(--arena-shadow-lg)]">
+      <div className="arena-surface-card overflow-clip rounded-xl border border-[var(--arena-border-subtle)] bg-[var(--arena-bg-surface)] shadow-[var(--arena-shadow-lg)]">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--arena-border-subtle)] bg-[var(--arena-bg-subtle)] px-5 py-4 sm:px-7">
           <h2 id="preview-title" className="text-lg font-semibold tracking-tight">
             AI War Room
