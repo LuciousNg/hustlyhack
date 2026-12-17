@@ -9,7 +9,7 @@ import { Button } from "@/components/ui";
 const SessionContext = createContext<{
   state: Session;
   dispatch: Dispatch<Parameters<typeof sessionReducer>[1]>;
-  saved: boolean;
+  saved: boolean | null;
 } | null>(null);
 
 export function useSession() {
@@ -64,17 +64,17 @@ export function SprintSession({ challenge, children }: {
       </section>
     );
   }
-  if (!ready || saved === null) return <p role="status">Opening your sprint…</p>;
-
   return (
     <SessionContext.Provider value={{ state, dispatch, saved }}>
-      {!saved && (
+      {saved === false && (
         <section role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-[var(--arena-status-warning-fg)]">
           Autosave unavailable. Copy your draft before leaving.
           <Button label="Retry save" variant="secondary" onClick={retry} />
         </section>
       )}
-      {children}
+      <div aria-busy={!ready || saved === null} inert={!ready || saved === null}>
+        {children}
+      </div>
     </SessionContext.Provider>
   );
 }

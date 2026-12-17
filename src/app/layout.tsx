@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     template: "%s | HUSTLY SHADOW-ARENA",
   },
   description:
-    "A student contest rehearsal prototype. Practice independently, defend your work and learn from AI-assisted feedback. UI foundation only.",
+    "Practice a contest challenge, defend your work and learn from AI-assisted feedback.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -27,14 +27,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-5xl flex-1 px-5 py-10 sm:px-8 sm:py-16"
+            className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 text-[var(--arena-text-primary)] sm:px-8 sm:py-10 has-[.arena-home]:flex has-[.arena-home]:max-w-[74rem] has-[.arena-home]:py-0"
           >
             {children}
           </main>
-          <footer className="border-t border-[var(--arena-border-subtle)] bg-[var(--arena-bg-surface)]">
-            <div className="mx-auto w-full max-w-5xl px-5 py-6 text-sm text-[var(--arena-text-secondary)] sm:px-8">
+          <footer className="border-t border-[var(--arena-border-subtle)]">
+            <p className="mx-auto w-full max-w-[74rem] px-5 py-5 text-sm text-[var(--arena-text-muted)] sm:px-8">
               An independent HACK@HUSTLY 2026 proposal. No official integration or endorsement is claimed.
-            </div>
+            </p>
           </footer>
         </ArenaThemeProvider>
       </body>

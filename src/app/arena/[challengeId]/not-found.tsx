@@ -13,7 +13,7 @@ export default function ChallengeNotFound() {
           actions={
             <Link
               href="/arena"
-              className="inline-flex min-h-11 items-center rounded-lg bg-[var(--arena-accent-primary)] px-4 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-[var(--arena-accent-primary-hover)]"
+              className="inline-flex min-h-11 items-center rounded-lg bg-[var(--arena-accent-primary)] px-4 py-2.5 text-sm font-medium text-[var(--arena-on-accent)] transition-colors duration-150 hover:bg-[var(--arena-accent-primary-hover)]"
             >
               Return to Arena catalog
             </Link>

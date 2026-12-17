@@ -1,3 +1,4 @@
+/* Hallmark · scope: app · redesign: restyle · theme: Shadow-Arena (docs/design-system.md) */
 @layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 
 @import "tailwindcss";
@@ -5,56 +6,65 @@
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
 
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover { @slot; }
+  }
+}
+
 :root {
+  color-scheme: dark;
+  scrollbar-color: var(--arena-border-strong) var(--arena-bg-canvas);
+  --arena-on-accent: #0b192c;
   /* Core surfaces */
-  --arena-bg-canvas: #f8fafc;
-  --arena-bg-surface: #ffffff;
-  --arena-bg-subtle: #f1f5f9;
+  --arena-bg-canvas: #0b1018;
+  --arena-bg-surface: #121b28;
+  --arena-bg-subtle: #192536;
 
   /* Text hierarchy */
-  --arena-text-primary: #0f172a;
-  --arena-text-secondary: #475569;
-  --arena-text-muted: #64748b;
+  --arena-text-primary: #f1f5fa;
+  --arena-text-secondary: #afbed0;
+  --arena-text-muted: #98aabe;
 
   /* Borders */
-  --arena-border-subtle: #e2e8f0;
-  --arena-border-strong: #cbd5e1;
+  --arena-border-subtle: #2c394b;
+  --arena-border-strong: #687f99;
 
   /* Interactive accents */
-  --arena-accent-primary: #1d4ed8;
-  --arena-accent-primary-hover: #1e40af;
-  --arena-accent-primary-soft: #eff6ff;
-  --arena-focus-ring: #1d4ed8;
+  --arena-accent-primary: #92bcff;
+  --arena-accent-primary-hover: #b8d4ff;
+  --arena-accent-primary-soft: #203858;
+  --arena-focus-ring: #aad4ff;
 
   /* Status tokens (always pair with icon or text label) */
-  --arena-status-info-fg: #1e40af;
-  --arena-status-info-bg: #eff6ff;
-  --arena-status-info-border: #bfdbfe;
+  --arena-status-info-fg: #b3d2ff;
+  --arena-status-info-bg: #1a3554;
+  --arena-status-info-border: #456994;
 
-  --arena-status-success-fg: #166534;
-  --arena-status-success-bg: #f0fdf4;
-  --arena-status-success-border: #bbf7d0;
+  --arena-status-success-fg: #94dcb6;
+  --arena-status-success-bg: #14372e;
+  --arena-status-success-border: #376c58;
 
-  --arena-status-warning-fg: #92400e;
-  --arena-status-warning-bg: #fffbeb;
-  --arena-status-warning-border: #fde68a;
+  --arena-status-warning-fg: #f1ca86;
+  --arena-status-warning-bg: #392d1b;
+  --arena-status-warning-border: #795d35;
 
-  --arena-status-error-fg: #991b1b;
-  --arena-status-error-bg: #fef2f2;
-  --arena-status-error-border: #fecaca;
+  --arena-status-error-fg: #ffb1b6;
+  --arena-status-error-bg: #42242e;
+  --arena-status-error-border: #8d4959;
 
   /* Three AI War Room judge persona accents */
-  --arena-judge-investor-fg: #9a3412;
-  --arena-judge-investor-bg: #fff7ed;
-  --arena-judge-investor-border: #fed7aa;
+  --arena-judge-investor-fg: #f1c388;
+  --arena-judge-investor-bg: #372b1f;
+  --arena-judge-investor-border: #785b3b;
 
-  --arena-judge-skeptic-fg: #9f1239;
-  --arena-judge-skeptic-bg: #fff1f2;
-  --arena-judge-skeptic-border: #fecdd3;
+  --arena-judge-skeptic-fg: #efa8b3;
+  --arena-judge-skeptic-bg: #39232f;
+  --arena-judge-skeptic-border: #774455;
 
-  --arena-judge-tech-fg: #1e40af;
-  --arena-judge-tech-bg: #eff6ff;
-  --arena-judge-tech-border: #bfdbfe;
+  --arena-judge-tech-fg: #8dd5ca;
+  --arena-judge-tech-bg: #153431;
+  --arena-judge-tech-border: #35685f;
 
   /* Typography */
   --arena-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -67,13 +77,14 @@
   --arena-radius-full: 9999px;
 
   /* Elevation */
-  --arena-shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-  --arena-shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.04);
-  --arena-shadow-lg: 0 16px 32px -8px rgb(15 23 42 / 0.14), 0 4px 12px -4px rgb(15 23 42 / 0.06);
+  --arena-shadow-sm: 0 1px 2px 0 rgb(0 3 9 / 0.22);
+  --arena-shadow-md: 0 4px 12px -2px rgb(0 3 9 / 0.32), 0 2px 4px -2px rgb(0 3 9 / 0.16);
+  --arena-shadow-lg: 0 16px 32px -8px rgb(0 3 9 / 0.42), 0 4px 12px -4px rgb(0 3 9 / 0.22);
 
   /* Motion */
   --arena-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --arena-duration-fast: 150ms;
+  --arena-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
@@ -88,13 +99,38 @@
     color: var(--arena-text-primary);
     font-family: var(--arena-font-sans);
     line-height: 1.6;
+    caret-color: var(--arena-accent-primary);
     -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--arena-accent-primary-soft);
+    color: var(--arena-text-primary);
   }
 
   :focus-visible {
     outline: 3px solid var(--arena-focus-ring);
     outline-offset: 3px;
   }
+}
+
+h1, h2 {
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Highlight the entire 4-step workflow box on #workflow:target so it is unmistakable even without scrolling. */
+#workflow:target {
+  border-color: var(--arena-accent-primary);
+  background-color: var(--arena-bg-surface);
+  box-shadow: 0 0 0 1px var(--arena-accent-primary), var(--arena-shadow-md);
 }
 
 .tabular-nums {
@@ -118,6 +154,136 @@
 
 .skip-link:focus {
   transform: translateY(0);
+}
+
+/* Leave native scrolling, selection and pinch zoom available. */
+:where(a, button, summary, [role="option"], [role="combobox"]) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input, textarea, select, [role="combobox"] {
+  font-size: max(1rem, 16px);
+}
+
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--arena-focus-ring);
+  outline-offset: 3px;
+}
+
+button:disabled, button[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.arena-filters :is([role="combobox"], [role="option"], [data-variant="input"]),
+dialog button[aria-label] {
+  min-height: 2.75rem;
+}
+
+dialog button[aria-label] {
+  min-width: 2.75rem;
+}
+
+[data-layer-anchored] {
+  transform-origin: var(--_astryx-layer-enter-origin, top center);
+}
+
+/* Match the attached Astryx validation row without hiding its live announcement. */
+.arena-field:not(:has(textarea[aria-invalid="true"])) {
+  padding-bottom: 2.25rem;
+}
+
+.arena-field [data-variant="attached"] {
+  min-height: 2.25rem;
+}
+
+/* Question, evidence and four-line composer share the loading footprint. */
+.arena-turn {
+  min-height: 42rem;
+}
+
+@media (min-width: 40rem) {
+  .arena-turn {
+    min-height: 36rem;
+  }
+}
+
+@keyframes arena-reveal {
+  from { opacity: 0; transform: translateY(0.75rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes arena-bar-enter {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.arena-score-bar {
+  transform-origin: left center;
+}
+
+@keyframes arena-target-flash {
+  0% { box-shadow: 0 0 0 4px var(--arena-accent-primary-soft), var(--arena-shadow-md); }
+  100% { box-shadow: 0 0 0 1px var(--arena-accent-primary), var(--arena-shadow-md); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #workflow:target {
+    animation: arena-target-flash 600ms var(--arena-ease-out);
+  }
+  .arena-reveal {
+    animation: arena-reveal 280ms var(--arena-ease-out) both;
+  }
+
+  .arena-choreo-lead {
+    animation: arena-reveal 340ms var(--arena-ease-out) both;
+  }
+
+  .arena-choreo-card {
+    animation: arena-reveal 320ms var(--arena-ease-out) 90ms both;
+  }
+
+  .arena-choreo-step {
+    animation: arena-reveal 260ms var(--arena-ease-out) var(--step-delay, 140ms) both;
+  }
+
+  .arena-score-bar {
+    animation: arena-bar-enter 480ms var(--arena-ease-out) 120ms both;
+  }
+
+  .arena-card-hover {
+    transition-property: transform, border-color, box-shadow;
+    transition-duration: 180ms;
+    transition-timing-function: var(--arena-ease-out);
+  }
+
+  /* Astryx owns drawer positioning and its enter/exit transform. */
+  dialog[data-side] {
+    transition-property: transform, opacity;
+    transition-timing-function: var(--arena-ease-out);
+  }
+
+  .arena-press, button[data-astryx-pressable], .arena-nav-link {
+    transition-property: transform, opacity, background-color, border-color, color;
+    transition-duration: var(--arena-duration-fast);
+    transition-timing-function: var(--arena-ease-out);
+  }
+
+  :root:not([data-keyboard]) :is(.arena-press, button[data-astryx-pressable], .arena-nav-link):active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .arena-card-hover:hover {
+    transform: translateY(-2px);
+    border-color: var(--arena-border-strong);
+  }
+}
+
+/* Keep keyboard focus and press feedback instant without suppressing view/question reveals after typing. */
+:root[data-keyboard] :is(.arena-press, .arena-nav-link, button) {
+  transition-duration: 0s !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

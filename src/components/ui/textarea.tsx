@@ -33,6 +33,10 @@ export function Textarea({
   htmlName,
   containerClassName,
 }: TextareaProps) {
+  const surfaceClasses = error
+    ? "[&_textarea]:bg-[var(--arena-bg-canvas)] [&_textarea]:text-[var(--arena-text-primary)]"
+    : "[&_textarea]:bg-[var(--arena-bg-canvas)] [&_textarea]:border-[var(--arena-border-strong)] [&_textarea]:text-[var(--arena-text-primary)]";
+
   return (
     <TextArea
       label={label}
@@ -48,7 +52,7 @@ export function Textarea({
       isReadOnly={isReadOnly}
       htmlName={htmlName}
       size="md"
-      containerClassName={containerClassName}
+      containerClassName={`${surfaceClasses} ${containerClassName ?? ""}`.trim()}
     />
   );
 }

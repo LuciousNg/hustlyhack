@@ -71,7 +71,7 @@ export function VerdictView({ challenge, response, turns, onRetry }: Props) {
   const scores = new Map(verdict.criteria.map(item => [item.criterionId, item]));
 
   return (
-    <article className="space-y-8 wrap-anywhere">
+    <article className="arena-reveal space-y-8 wrap-anywhere">
       <header className="space-y-3">
         <section className="flex flex-wrap items-center justify-between gap-3">
           <h1 ref={title} tabIndex={-1} className="scroll-mt-6 text-3xl font-semibold tracking-tight sm:text-[2.5rem]">
@@ -113,6 +113,17 @@ export function VerdictView({ challenge, response, turns, onRetry }: Props) {
                   <h3 className="text-lg font-semibold">{criterion.name}</h3>
                   <p className="text-sm tabular-nums text-[var(--arena-text-secondary)]">Weight {criterion.weight}%</p>
                   <p className="text-2xl font-semibold tabular-nums">{score} / {criterion.scale.max}</p>
+                  <div
+                    aria-hidden="true"
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--arena-bg-subtle)]"
+                  >
+                    <div
+                      className="arena-score-bar h-full rounded-full bg-[var(--arena-accent-primary)]"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, (score / criterion.scale.max) * 100))}%`,
+                      }}
+                    />
+                  </div>
                 </header>
                 <section className="min-w-0 space-y-3">
                   {evidence.kind === "observed" ? (
@@ -157,10 +168,10 @@ export function VerdictView({ challenge, response, turns, onRetry }: Props) {
               );
               return (
                 <li key={i} className="space-y-2">
-                  {turn && <p className="font-medium">Question {turn.question.turn} · {turn.question.question}</p>}
+                  {turn && <p className="font-medium">Question {turn.question.turn}: {turn.question.question}</p>}
                   <Quote reference={ref} />
                   {turn && ref.source === "submission" && (
-                    <p className="whitespace-pre-wrap"><strong>Your answer</strong> · {turn.answer}</p>
+                    <p className="whitespace-pre-wrap"><strong>Your answer:</strong> {turn.answer}</p>
                   )}
                 </li>
               );
@@ -178,7 +189,7 @@ export function VerdictView({ challenge, response, turns, onRetry }: Props) {
               <section className="min-w-0">
                 <p className="font-medium">{item.action}</p>
                 <p className="mt-1 text-sm text-[var(--arena-text-secondary)]">
-                  {item.criterionIds.map(id => names.get(id)).join(" · ")}
+                  {item.criterionIds.map(id => names.get(id)).join(", ")}
                 </p>
               </section>
             </li>

@@ -23,10 +23,9 @@ export default function ArenaPage() {
           Arena
         </h1>
         <p className="text-lg leading-relaxed text-[var(--arena-text-secondary)]">
-          Select a practice challenge to inspect its brief, constraints, and weighted rubric before
-          starting a rehearsal session.
+          Choose a challenge to inspect its brief, constraints, and weighted rubric.
         </p>
-        <p className="text-sm text-[var(--arena-text-muted)]">
+        <p className="text-sm text-[var(--arena-text-secondary)]">
           Choose a challenge marked War Room to defend your submission. Sprint-only prompts stay in your browser.
         </p>
       </header>
@@ -36,7 +35,7 @@ export default function ArenaPage() {
       <div>
         <Link
           href="/"
-          className="inline-flex min-h-11 items-center rounded-lg px-2 py-2 text-sm font-medium text-[var(--arena-accent-primary)] underline underline-offset-4 transition-colors duration-150 hover:text-[var(--arena-accent-primary-hover)]"
+          className="arena-nav-link inline-flex min-h-11 items-center rounded-lg px-2 py-2 text-sm font-medium text-[var(--arena-accent-primary)] underline underline-offset-4 hover:text-[var(--arena-accent-primary-hover)]"
         >
           Return home
         </Link>

@@ -5,12 +5,25 @@ import { ArenaThemeProvider } from "../src/components/arena-theme-provider";
 import ChallengeNotFound from "../src/app/arena/[challengeId]/not-found";
 import { ChallengeCatalog } from "../src/features/arena/challenge-catalog";
 import { ChallengeDetailView } from "../src/features/arena/challenge-detail-view";
+import { SprintWorkspace } from "../src/features/arena/sprint-workspace";
 import {
   getChallengeById,
   getProvenanceMeta,
   getRubricTotalWeight,
   listChallenges,
 } from "../src/features/arena/challenges";
+
+test("sprint reserves the editor and timer before allowing input during draft restoration", () => {
+  const challenge = getChallengeById("campus-meal-rescue");
+  assert.ok(challenge);
+  const html = renderToStaticMarkup(
+    <ArenaThemeProvider><SprintWorkspace challenge={challenge} /></ArenaThemeProvider>,
+  );
+  assert.match(html, /aria-busy="true" inert=""/);
+  assert.match(html, /role="timer"[^>]*>30:00/);
+  assert.match(html, /<textarea/);
+  assert.match(html, /Restoring draft/);
+});
 
 test("every synthetic challenge rubric sums to 100%", () => {
   const summaries = listChallenges();

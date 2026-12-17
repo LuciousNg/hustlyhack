@@ -26,42 +26,39 @@ Core principles (guided by `ui-ux-pro-max` and `AGENTS.md` §4.1):
 
 ## 3. Color Palette & Semantic Tokens
 
-### 3.1 Core Surface, Text, Border & Accent Tokens
+Use one dark theme across the app. Pair the neutral Astryx provider in dark mode with `color-scheme: dark` regardless of OS preference. Define colors in `src/app/globals.css` and reference semantic tokens in components.
 
-All colors are defined as CSS custom properties in `src/app/globals.css` (`:root`) and paired with Astryx's neutral theme tokens.
+### Surfaces and controls
 
-| Token | Value | Role | Contrast Notes |
-| --- | --- | --- | --- |
-| `--arena-bg-canvas` | `#f8fafc` | Page canvas background | Base light surface |
-| `--arena-bg-surface` | `#ffffff` | Primary card / workspace surface | Clean reading surface |
-| `--arena-bg-subtle` | `#f1f5f9` | Secondary / empty-state / inset surface | Subtle separation |
-| `--arena-text-primary` | `#0f172a` | Headings & primary body copy | ~17.4:1 on `#ffffff` |
-| `--arena-text-secondary` | `#475569` | Supporting descriptions & metadata | ~7.6:1 on `#ffffff`, ~6.9:1 on `#f1f5f9` |
-| `--arena-text-muted` | `#64748b` | Captions & non-critical hints (large/bold or paired) | ~4.8:1 on `#ffffff` |
-| `--arena-border-subtle` | `#e2e8f0` | Hairline dividers & card borders | Non-text UI boundary |
-| `--arena-border-strong` | `#cbd5e1` | Interactive control & input borders | Clear input affordance |
-| `--arena-accent-primary` | `#1d4ed8` | Primary interactive accent & focus ring | ~6.7:1 with `#ffffff` text |
-| `--arena-accent-primary-hover` | `#1e40af` | Primary hover state | ~8.7:1 with `#ffffff` text |
-| `--arena-accent-primary-soft` | `#eff6ff` | Active nav / info tint background | Pairs with `#1e40af` (~8.0:1) |
+| Token | Value | Use |
+| --- | --- | --- |
+| `--arena-bg-canvas` | `#0b1018` | Page canvas |
+| `--arena-bg-surface` | `#121b28` | Workspace and preview |
+| `--arena-bg-subtle` | `#192536` | Raised surface |
+| `--arena-text-primary` | `#f1f5fa` | Headings and body, 14.11:1 on the raised surface |
+| `--arena-text-secondary` | `#afbed0` | Supporting copy, 8.17:1 on the raised surface |
+| `--arena-text-muted` | `#98aabe` | Hints and captions, 6.50:1 on the raised surface |
+| `--arena-border-subtle` | `#2c394b` | Decorative dividers only |
+| `--arena-border-strong` | `#687f99` | Control boundaries, 3.74:1 on the raised surface |
+| `--arena-accent-primary` | `#92bcff` | Links and primary fills, 7.99:1 on the raised surface |
+| `--arena-accent-primary-hover` | `#b8d4ff` | Primary hover |
+| `--arena-accent-primary-soft` | `#203858` | Selected background |
+| `--arena-focus-ring` | `#aad4ff` | Keyboard outline, 9.98:1 on the raised surface |
+| `--arena-on-accent` | `#0b192c` | Text on primary fills, 9.13:1 against primary |
 
-### 3.2 Status Tokens (with mandatory icon/text pairing)
+### Status and judge accents
 
-| Status | Foreground (`--arena-status-*-fg`) | Background (`--arena-status-*-bg`) | Border (`--arena-status-*-border`) | Contrast (fg on bg) |
-| --- | --- | --- | --- | --- |
-| Info / Simulated | `#1e40af` | `#eff6ff` | `#bfdbfe` | ~8.0:1 |
-| Success | `#166534` | `#f0fdf4` | `#bbf7d0` | ~6.8:1 |
-| Warning | `#92400e` | `#fffbeb` | `#fde68a` | ~6.9:1 |
-| Error / Critical | `#991b1b` | `#fef2f2` | `#fecaca` | ~7.9:1 |
+Append `-fg`, `-bg` or `-border` to the prefix. Pair color with a visible status or persona name. Contrast uses sRGB relative luminance for foreground on the matching background.
 
-### 3.3 Judge Persona Accents (AI War Room)
-
-Each judge persona has a dedicated semantic token triad so questions, badges, and transcript highlights remain distinguishable at a glance while meeting `>= 4.5:1` contrast:
-
-| Persona | Focus | Foreground Token | Value | Soft Bg Token | Value | Border Token | Value | Contrast |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Investor** | Market viability, ROI, user adoption | `--arena-judge-investor-fg` | `#9a3412` | `--arena-judge-investor-bg` | `#fff7ed` | `--arena-judge-investor-border` | `#fed7aa` | ~6.7:1 |
-| **Skeptic** | Edge cases, risks, counter-evidence | `--arena-judge-skeptic-fg` | `#9f1239` | `--arena-judge-skeptic-bg` | `#fff1f2` | `--arena-judge-skeptic-border` | `#fecdd3` | ~7.4:1 |
-| **Technical Judge** | Architecture, feasibility, execution | `--arena-judge-tech-fg` | `#1e40af` | `--arena-judge-tech-bg` | `#eff6ff` | `--arena-judge-tech-border` | `#bfdbfe` | ~8.0:1 |
+| Role | Prefix | Foreground | Background | Border | Contrast |
+| --- | --- | --- | --- | --- | --- |
+| Info / simulated | `--arena-status-info` | `#b3d2ff` | `#1a3554` | `#456994` | 8.08:1 |
+| Success | `--arena-status-success` | `#94dcb6` | `#14372e` | `#376c58` | 8.15:1 |
+| Warning | `--arena-status-warning` | `#f1ca86` | `#392d1b` | `#795d35` | 8.65:1 |
+| Error | `--arena-status-error` | `#ffb1b6` | `#42242e` | `#8d4959` | 8.02:1 |
+| Investor (adoption and viability) | `--arena-judge-investor` | `#f1c388` | `#372b1f` | `#785b3b` | 8.44:1 |
+| Skeptic (risks and counter-evidence) | `--arena-judge-skeptic` | `#efa8b3` | `#39232f` | `#774455` | 7.50:1 |
+| Technical Judge (feasibility) | `--arena-judge-tech` | `#8dd5ca` | `#153431` | `#35685f` | 7.98:1 |
 
 ---
 
@@ -70,12 +67,13 @@ Each judge persona has a dedicated semantic token triad so questions, badges, an
 - **Primary Sans Stack (`--arena-font-sans`):** `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` (zero network font blocking, instant render, zero CLS).
 - **Monospace Stack (`--arena-font-mono`):** `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace` (timers, structured IDs, code snippets).
 - **Type Scale:**
-  - Page Display (`h1`): `1.875rem` (`30px`) mobile → `2.5rem` (`40px`) desktop, `line-height: 1.15`, `font-weight: 600`, `letter-spacing: -0.02em`.
+  - Home headline uses `clamp(3rem, 6vw, 5.5rem)`.
+  - Workflow Page Display (`h1`): `1.875rem` (`30px`) mobile → `2.5rem` (`40px`) desktop, `line-height: 1.15`, `font-weight: 600`, `letter-spacing: -0.02em`.
   - Section Heading (`h2`): `1.25rem` (`20px`) → `1.5rem` (`24px`), `line-height: 1.3`, `font-weight: 600`.
   - Card / Group Title (`h3`): `1.0625rem` (`17px`), `line-height: 1.4`, `font-weight: 600`.
   - Body Copy: `1rem` (`16px`) minimum for readable prose and form inputs (prevents mobile iOS zoom), `line-height: 1.6`, measure capped at `65ch–72ch`.
   - Supporting / Meta: `0.875rem` (`14px`), `line-height: 1.5`.
-- **Tabular Figures (`.tabular-nums` / `--arena-font-numeric`):**
+- **Tabular Figures (`.tabular-nums`):**
   Applied to all countdown timers, rubric weights, criterion scores, word counts, and session timestamps (`font-variant-numeric: tabular-nums`) to prevent horizontal jitter during updates.
 
 ---
@@ -84,7 +82,7 @@ Each judge persona has a dedicated semantic token triad so questions, badges, an
 
 - **Spacing Grid:** 4px base (`4px, 8px, 12px, 16px, 24px, 32px, 48px, 64px`). Interactive controls maintain at least `8px` (`0.5rem`) separation to prevent mis-taps.
 - **Container & Breakpoints:**
-  - Max content width: `64rem` (`1024px`, `max-w-5xl`), centered with responsive horizontal gutters (`1.25rem` / `20px` on `375px` mobile, `2rem` / `32px` on `sm:` `>= 640px`).
+  - Header, footer and Home use `74rem`. Workflow pages use `64rem` (`1024px`, `max-w-5xl`), centered with responsive horizontal gutters (`1.25rem` / `20px` on `375px` mobile, `2rem` / `32px` on `sm:` `>= 640px`).
   - Breakpoints: `375px` (narrow mobile baseline), `640px` (`sm`), `768px` (`md`), `1024px` (`lg`), `1280px` (`xl`).
   - `overflow-x: clip` on `html` and `body` to guarantee zero horizontal scroll without breaking sticky positioning.
 - **Border Radius:**
@@ -93,18 +91,18 @@ Each judge persona has a dedicated semantic token triad so questions, badges, an
   - `--arena-radius-lg`: `0.75rem` (`12px`) — cards, dialogs, callouts
   - `--arena-radius-full`: `9999px` — status pills
 - **Shadows (Elevation):**
-  - `--arena-shadow-sm`: `0 1px 2px 0 rgb(15 23 42 / 0.05)`
-  - `--arena-shadow-md`: `0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.04)`
-  - `--arena-shadow-lg`: `0 16px 32px -8px rgb(15 23 42 / 0.14), 0 4px 12px -4px rgb(15 23 42 / 0.06)`
+  - `--arena-shadow-sm`: `0 1px 2px 0 rgb(0 3 9 / 0.22)`
+  - `--arena-shadow-md`: `0 4px 12px -2px rgb(0 3 9 / 0.32), 0 2px 4px -2px rgb(0 3 9 / 0.16)`
+  - `--arena-shadow-lg`: `0 16px 32px -8px rgb(0 3 9 / 0.42), 0 4px 12px -4px rgb(0 3 9 / 0.22)`
 
 ---
 
 ## 6. Interactive States, Motion & Accessibility
 
 - **Touch Targets:** All buttons, links in navigation/headers, and close triggers enforce `min-height: 44px` (`min-h-11`) and `min-width: 44px` where icon-only.
-- **Focus Ring:** Every interactive element uses `:focus-visible` with a `3px` solid `#1d4ed8` outline and `3px` offset (`outline: 3px solid var(--arena-focus-ring); outline-offset: 3px;`), appearing immediately on keyboard navigation.
+- **Focus Ring:** Every interactive element uses `:focus-visible` with a `3px` solid `#aad4ff` outline and `3px` offset (`outline: 3px solid var(--arena-focus-ring); outline-offset: 3px;`), appearing immediately on keyboard navigation.
 - **Hover / Active / Disabled / Loading:**
-  - Hover transitions color/background/border only (`150ms cubic-bezier(0.2, 0, 0, 1)`). Never `transition: all` or layout-shifting transforms.
+  - Limit hover feedback to fine pointers with hover support. Buttons scale to `0.97` on pointer press. Use `cubic-bezier(0.23, 1, 0.32, 1)` ease-out and list the properties explicitly. Suppress press motion for reduced motion.
   - Disabled controls use semantic `disabled` / `aria-disabled`, `opacity: 0.55`, and `cursor: not-allowed`.
   - Loading states use Astryx `Spinner` / `Skeleton` or `isLoading` button state with `aria-live="polite"` status text.
 - **Reduced Motion:**

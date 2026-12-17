@@ -28,6 +28,16 @@ function response(request: QuestionRequest) {
   };
 }
 
+test("active evidence has an accessible context trigger while the transcript keeps its inline quote", () => {
+  const question = response(initial).question;
+  const render = (onEvidence?: () => void) => renderToStaticMarkup(
+    <ArenaThemeProvider><QuestionBlock question={question} onEvidence={onEvidence} /></ArenaThemeProvider>,
+  );
+  assert.match(render(() => {}), /<button[^>]*>View evidence in context<\/button>/);
+  assert.doesNotMatch(render(), /View evidence in context/);
+  assert.ok(render().includes(initial.submission));
+});
+
 test("only confirmed API modes get a Live or Mock badge", () => {
   for (const mode of ["live", "mock", undefined] as const) {
     const html = renderToStaticMarkup(<ArenaThemeProvider><ModeBadge mode={mode} /></ArenaThemeProvider>);

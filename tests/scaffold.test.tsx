@@ -7,8 +7,12 @@ import { SiteHeader } from "../src/components/site-header";
 
 test("home links to Arena and explains the practice scope", () => {
   const html = renderToStaticMarkup(<HomePage />);
-  assert.match(html, /<h1\b[^>]*>Prepare to defend your work\.<\/h1>/);
+  assert.match(html, /<h1\b[^>]*>Defend your ideas\.<\/h1>/);
   assert.match(html, /href="\/arena"/);
+  assert.match(html, /href="#workflow"/);
+  assert.match(html, /id="workflow"/);
+  assert.match(html, /Sample preview/);
+  assert.match(html, /Evidence gap/);
   assert.match(html, /Review your scorecard/);
 });
 

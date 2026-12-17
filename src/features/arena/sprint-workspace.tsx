@@ -34,8 +34,8 @@ function Countdown({ challenge }: Props) {
   }, [running, expired]);
 
   return (
-    <section aria-label="Sprint timer" className="flex flex-wrap items-center gap-3">
-      <div>
+    <section aria-label="Sprint timer" className="flex min-h-14 flex-wrap items-center gap-3">
+      <div className="min-w-[6rem]">
         <p className="text-sm text-[var(--arena-text-secondary)]">
           {expired ? "Time’s up" : running ? "Time left" : paused ? "Paused" : "Sprint time"}
         </p>
@@ -44,7 +44,7 @@ function Countdown({ challenge }: Props) {
         </p>
       </div>
       {expired ? (
-        <p role="alert" className="max-w-52 text-sm text-[var(--arena-status-warning-fg)]">
+        <p role="alert" className="max-w-48 text-sm text-[var(--arena-status-warning-fg)]">
           Time is up. Your draft is still editable.
         </p>
       ) : (
@@ -81,7 +81,7 @@ function Reference({ challenge }: Props) {
         ))}
       </div>
       {section === "Brief" ? (
-        <div className="space-y-3 pb-4 leading-relaxed">
+        <div key="Brief" className="arena-reveal space-y-3 pb-4 leading-relaxed">
           <p>{challenge.brief}</p>
           <h3 className="font-semibold">Expected output</h3>
           <ul className="list-disc space-y-2 pl-5">
@@ -93,7 +93,7 @@ function Reference({ challenge }: Props) {
           </ul>
         </div>
       ) : (
-        <>
+        <div key="Rubric" className="arena-reveal">
           <p className="text-sm">{challenge.rubricNote}</p>
           {challenge.rubric.map(item => (
             <section key={item.id} className="mt-4">
@@ -103,7 +103,7 @@ function Reference({ challenge }: Props) {
               <p>{item.description}</p>
             </section>
           ))}
-        </>
+        </div>
       )}
     </section>
   );
@@ -147,24 +147,26 @@ function Editor({ challenge }: Props) {
         else dispatch({ type: "review" });
       }}
     >
-      <div onBlur={() => setTouched(true)}>
+      <div className="arena-field" onBlur={() => setTouched(true)}>
         <Textarea
           label="Your response"
           description="Use public or fictional details only. Leave out personal information and secrets."
           isRequired
-          rows={14}
+          rows={11}
           containerClassName="[&_textarea]:text-base [&_textarea]:leading-relaxed"
           value={state.draft}
-          error={touched || state.draft.length > MAX_CHARACTERS ? error : undefined}
+          error={touched || state.draft.length > MAX_CHARACTERS
+            ? (state.draft.trim() ? error : "Write your response to continue.") : undefined}
           onChange={draft => dispatch({ type: "write", draft })}
         />
       </div>
-      <p className="text-right text-sm tabular-nums text-[var(--arena-text-secondary)]">
-        {words} {words === 1 ? "word" : "words"} · {state.draft.length} / {MAX_CHARACTERS} characters
+      <p className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm tabular-nums text-[var(--arena-text-secondary)]">
+        <span>{words} {words === 1 ? "word" : "words"}</span>
+        <span>{state.draft.length} / {MAX_CHARACTERS} characters</span>
       </p>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--arena-border-subtle)] pt-4">
-        <p role="status" className="text-sm text-[var(--arena-text-secondary)]">
-          {saved ? "Draft autosaved in this browser only" : "Draft in memory only"}
+        <p role="status" className="w-full text-sm text-[var(--arena-text-secondary)] sm:w-auto">
+          {saved === null ? "Restoring draft…" : saved ? "Draft autosaved in this browser only" : "Draft in memory only"}
         </p>
         <Button type="submit" label={challenge.serverChallenge ? "Enter War Room" : "Preview submission"} />
       </div>
@@ -209,7 +211,7 @@ function WorkspaceBody({ challenge }: Props) {
   return (
     <article className="space-y-4 sm:space-y-6">
       <nav aria-label="Sprint navigation" className="flex flex-wrap items-center justify-between gap-2">
-        <Link className="inline-flex min-h-11 items-center text-sm text-[var(--arena-accent-primary)] underline underline-offset-4" href={`/arena/${challenge.id}`}>
+        <Link className="arena-nav-link inline-flex min-h-11 items-center rounded-sm text-sm text-[var(--arena-accent-primary)] underline underline-offset-4 hover:text-[var(--arena-accent-primary-hover)]" href={`/arena/${challenge.id}`}>
           Back to challenge
         </Link>
         <div className="lg:hidden">

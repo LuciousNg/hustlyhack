@@ -57,7 +57,7 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 rounded-xl border border-[var(--arena-border-subtle)] bg-[var(--arena-bg-surface)] p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+      <div className="arena-filters grid gap-4 rounded-xl border border-[var(--arena-border-subtle)] bg-[var(--arena-bg-surface)] p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_15rem] lg:items-end">
         <Selector
           label="Domain"
           options={domainOptions}
@@ -72,8 +72,8 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
           onChange={(next) => setDifficulty(next ?? "all")}
           size="md"
         />
-        <div className="flex items-center justify-between gap-3 sm:col-span-2 lg:col-span-1 lg:justify-end">
-          <p className="tabular-nums text-sm text-[var(--arena-text-secondary)]">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-1 lg:justify-end">
+          <p role="status" className="tabular-nums text-sm text-[var(--arena-text-secondary)]">
             {filtered.length} of {challenges.length} shown
           </p>
           {hasActiveFilters ? (
@@ -107,8 +107,8 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
           {filtered.map((challenge) => {
             const provenance = getProvenanceMeta(challenge.provenance);
             return (
-              <li key={challenge.id} className="flex">
-                <Card className="flex w-full flex-col justify-between p-6">
+              <li key={challenge.id} className="arena-reveal flex">
+                <Card className="arena-card-hover flex w-full flex-col justify-between p-6">
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge label={provenance.label} tone={provenance.tone} />
@@ -128,16 +128,16 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
                   </div>
 
                   <div className="mt-5 space-y-4 border-t border-[var(--arena-border-subtle)] pt-4">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--arena-text-muted)]">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--arena-text-secondary)]">
                       <span>{challenge.domain}</span>
                       <span>{challenge.difficulty}</span>
                     </div>
-                    <p className="text-xs text-[var(--arena-text-muted)]">
+                    <p className="text-sm text-[var(--arena-text-secondary)]">
                       {challenge.sourceLabel}
                     </p>
                     <Link
                       href={`/arena/${challenge.id}`}
-                      className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[var(--arena-accent-primary)] px-4 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-[var(--arena-accent-primary-hover)] sm:w-auto"
+                      className="arena-press inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[var(--arena-accent-primary)] px-4 py-2.5 text-sm font-medium text-[var(--arena-on-accent)] hover:bg-[var(--arena-accent-primary-hover)] sm:w-auto"
                     >
                       Inspect brief &amp; rubric
                     </Link>

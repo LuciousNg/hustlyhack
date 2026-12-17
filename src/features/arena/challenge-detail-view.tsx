@@ -23,10 +23,10 @@ export function ChallengeDetailView({ challenge }: ChallengeDetailViewProps) {
     <article aria-labelledby="challenge-title" className="space-y-8">
       <Breadcrumbs label="Challenge navigation">
         <BreadcrumbItem>
-          <Link href="/">Home</Link>
+          <Link className="inline-flex min-h-11 items-center" href="/">Home</Link>
         </BreadcrumbItem>
         <BreadcrumbItem>
-          <Link href="/arena">Arena</Link>
+          <Link className="inline-flex min-h-11 items-center" href="/arena">Arena</Link>
         </BreadcrumbItem>
         <BreadcrumbItem isCurrent>{challenge.title}</BreadcrumbItem>
       </Breadcrumbs>
@@ -66,7 +66,7 @@ export function ChallengeDetailView({ challenge }: ChallengeDetailViewProps) {
           />
           <Link
             href="/arena"
-            className="inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium text-[var(--arena-accent-primary)] underline underline-offset-4 transition-colors duration-150 hover:text-[var(--arena-accent-primary-hover)]"
+            className="arena-nav-link inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium text-[var(--arena-accent-primary)] underline underline-offset-4 hover:text-[var(--arena-accent-primary-hover)]"
           >
             Back to catalog
           </Link>
@@ -118,7 +118,7 @@ export function ChallengeDetailView({ challenge }: ChallengeDetailViewProps) {
         </div>
 
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
+          <table aria-label="Rubric criteria and weights" className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--arena-border-strong)] text-[var(--arena-text-primary)]">
                 <th scope="col" className="py-3 pr-4 font-semibold">
@@ -135,9 +135,9 @@ export function ChallengeDetailView({ challenge }: ChallengeDetailViewProps) {
             <tbody className="divide-y divide-[var(--arena-border-subtle)]">
               {challenge.rubric.map((criterion) => (
                 <tr key={criterion.id}>
-                  <td className="py-3.5 pr-4 align-top font-medium text-[var(--arena-text-primary)]">
+                  <th scope="row" className="py-3.5 pr-4 text-left align-top font-medium text-[var(--arena-text-primary)]">
                     {criterion.title}
-                  </td>
+                  </th>
                   <td className="py-3.5 pr-4 align-top leading-relaxed text-[var(--arena-text-secondary)]">
                     {criterion.description}
                   </td>

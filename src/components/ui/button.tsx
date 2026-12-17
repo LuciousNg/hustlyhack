@@ -31,6 +31,11 @@ export function Button({
   ariaLabel,
   className,
 }: ButtonProps) {
+  const variantClass =
+    variant === "primary"
+      ? "bg-[var(--arena-accent-primary)] text-[var(--arena-on-accent)] border-transparent hover:bg-[var(--arena-accent-primary-hover)]"
+      : "";
+
   return (
     <AstryxButton
       label={label}
@@ -42,7 +47,7 @@ export function Button({
       onClick={onClick}
       href={href}
       aria-label={ariaLabel}
-      className={`min-h-11 ${className ?? ""}`.trim()}
+      className={`min-h-11 ${variantClass} ${className ?? ""}`.trim()}
     />
   );
 }
