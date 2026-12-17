@@ -236,7 +236,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-On Windows PowerShell, replace the copy command with `Copy-Item .env.example .env.local`. Copy only if `.env.local` does not already exist; preserve existing values. Open [Home](http://localhost:3000) and [Arena](http://localhost:3000/arena), or use the URL printed by the server if the port differs. Both routes have working navigation.
+On Windows PowerShell(or Terminal), replace the copy command with `Copy-Item .env.example .env.local`. Copy only if `.env.local` does not already exist; preserve existing values. Open [Home](http://localhost:3000) and [Arena](http://localhost:3000/arena), or use the URL printed by the server if the port differs. Both routes have working navigation.
 
 `.env.local` is ignored by Git. The example selects `AI_MODE=mock`, which needs no credentials. These settings are read only when server code creates an AI provider. The app shell and challenge GET handlers run without AI configuration.
 
