@@ -58,6 +58,12 @@ AI_REASONING_EFFORT_REASONING=low
 AI_TIMEOUT_FAST_MS=60000
 AI_TIMEOUT_REASONING_MS=90000
 AI_MAX_RETRIES=1
+AI_RESOURCE_PROTECTION=shared
+AI_SHARED_BUDGET_NAMESPACE=shadow-arena-production
+AI_SHARED_REQUESTS_PER_MINUTE=60
+AI_SHARED_PROVIDER_CALLS_PER_HOUR=120
+UPSTASH_REDIS_REST_URL=<regional-upstash-rest-origin>
+UPSTASH_REDIS_REST_TOKEN=<server-side-secret>
 ```
 
 ## Anonymous use and host website integration
@@ -68,10 +74,10 @@ Prefer same-origin routing on the host website. Before choosing direct origin, p
 
 ## Public live release gate
 
-**PUBLIC LIVE DEPLOYMENT BLOCKED.** The current rate, concurrent generation, duplicate and provider attempt limits are process-local. Restarting a process or scaling out yields independent counters. The app ignores caller-supplied IP identity headers for its local limits. It already charges one generation allowance per admitted operation and an additional unit per actual retry. Defaults are 60 requests per minute, 2 concurrent generations and 120 provider attempts per hour per shared process, with a 30-second successful-duplicate cooldown. [Application protections](./security.md)
+**PUBLIC LIVE DEPLOYMENT BLOCKED.** Shared admission and provider call budgets are implemented and stub-tested. Hosted use still requires provisioning a regional Upstash database, verifying the real store and ingress, and confirming provider quotas. Local concurrency and duplicate reservations remain per process. [Shared protection settings](./security.md#shared-protection-for-hosted-live)
 
 - **Ingress:** configure Vercel WAF rate limiting for POSTs to both Arena routes, including traffic that reaches a deployment URL directly. Use Vercel's trusted counting key, choose limits for the intended demo, and verify enforcement on the deployed paths. The WAF counts incoming requests. Provider retries occur inside functions. [WAF rate limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)
-- **Shared enforcement:** select a shared atomic limiter or budget store before enabling anonymous live traffic. Use one deployment-wide namespace for both routes and atomically debit a unit immediately before every outbound attempt, including retry. Deny dispatch when the store or budget is unavailable. Bound concurrent generations with leases across instances, retain each lease through retry backoff, and release it on completion or failure with expiry after abrupt termination. Verify interleaved requests, retries, restarts and multiple instances. No shared store has been selected.
+- **Shared enforcement:** set the example limits deliberately for the intended demo. Scope `UPSTASH_REDIS_REST_TOKEN` as a server-only Secret and use one regional database with eviction disabled and a stable namespace across all instances sharing the provider allowance. Keep Vercel system variables exposed. Check hosted admission, concurrent debits, retry, restart and outages. If the deployment requires a hard global in-flight limit, add and verify shared leases before opening traffic. The implemented hourly call limit alone does not impose that concurrency ceiling.
 - **Provider and operations:** verify request or token quotas and a spending cap where available for the dedicated credential. Set alerts and an emergency shutoff. Test WAF, global attempt budget and provider quotas separately. A complete live practice takes five initial generations and can use up to ten calls when retries are eligible and admitted. [Provider budget and deployment checks](./deployment.md#environment-and-provider-budget)
 
 ## Hobby constraints
@@ -83,7 +89,7 @@ With Fluid Compute, Hobby supports up to 300 seconds per Node.js Function. Witho
 - [ ] Confirm repository, plan, Node/npm, build options, Fluid Compute, route durations, system variables and Preview protection.
 - [ ] In an owner-approved protected Preview, verify the built revision and access denied from an unauthorized browser or API client. After authorized access, verify `GET /api/health` returns HTTP 200 with `{"status":"ok"}` and `Cache-Control: no-store`. Health reports app liveness and makes no provider call.
 - [ ] Verify challenge list and detail, four mock questions and Final Verdict, v1 validation, correct mode, evidence spans and deterministic total. Check errors, request correlation, response latency and absence of secrets in browser assets and logs.
-- [ ] Before any public deployment, verify the actual host integration, access policy, rate enforcement and proxy deadlines. Before enabling live, additionally validate the shared attempt and concurrency limits, upstream quotas and a single owner-approved hosted live smoke with synthetic inputs.
+- [ ] Before any public deployment, verify the actual host integration, access policy, rate enforcement and proxy deadlines. Before enabling live, additionally validate shared admission and attempt budgets under concurrent traffic, upstream quotas and a single owner-approved hosted live smoke with synthetic inputs.
 
 ## Rollback
 

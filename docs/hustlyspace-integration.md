@@ -108,6 +108,7 @@ Use only public competition navigation metadata agreed with the host and synthet
 
 - [ ] Confirm the permitted public competition reference, short-code format and route, type mapping, approved source labels and placement of the practice link.
 - [ ] Confirm the Shadow-Arena deployment origin, same-origin routing or proxy decision, timeouts and anonymous traffic budget. Keep private Preview and live-release protections as applicable.
+- [ ] Before enabling anonymous live AI, verify hosted shared admission and provider budgets, including retry, alongside ingress controls and Gemini quotas. [Public live release gate](./vercel-deployment.md#public-live-release-gate)
 - [ ] Test a synthetic link, unknown challenge, invalid and missing metadata, direct Arena visit, short-code return and a full mock practice on approved hosts.
 - [ ] Confirm privacy and retention expectations, material permissions, user-facing disclaimer and owner approval before enabling real contest links.
 

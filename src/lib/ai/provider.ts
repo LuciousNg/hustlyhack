@@ -10,6 +10,7 @@ import type { OutputSchema } from "./output-schema";
 import { AiProviderError, type AiFailure } from "./provider-error";
 import { object, parseJson, readResponse } from "./provider-response";
 import { configuredRetries, MIN_RETRY_ATTEMPT_MS, retryDelay, retryTiming } from "./retry-policy";
+import { createSharedAiProtection } from "./shared-protection";
 
 export type ModelPurpose = "fast" | "reasoning";
 
@@ -42,6 +43,7 @@ export interface AiProvider {
 type ProviderOptions = {
   env?: Readonly<Record<string, string | undefined>>;
   fetch?: typeof fetch;
+  resourceFetch?: typeof fetch;
   mock?: { output: unknown } | { failure: AiFailure };
   timing?: Partial<typeof retryTiming>;
 };
@@ -210,7 +212,7 @@ function responseFailure(status: number, anthropic: boolean): AiFailure {
   return "unavailable";
 }
 
-export function createAiProvider({ env = processEnv, fetch: send = fetch, mock, timing }: ProviderOptions = {}): AiProvider {
+export function createAiProvider({ env = processEnv, fetch: send = fetch, resourceFetch, mock, timing }: ProviderOptions = {}): AiProvider {
   if (env.AI_MODE === "mock") {
     return {
       mode: "mock",
@@ -241,6 +243,7 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock, 
   }
   if (env.AI_MODE !== "live") throw new AiProviderError("configuration");
   const { provider, key, transport, models, efforts, timeouts, retryEnabled } = liveConfig(env);
+  const shared = createSharedAiProtection(env, resourceFetch);
   const { now, wallNow, random, wait } = { ...retryTiming, ...timing };
   const isAnthropic = provider === "anthropic";
 
@@ -282,6 +285,14 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock, 
       }
       async function sendAttempt() {
         assertActive();
+        if (shared) {
+          const retryAfter = await shared.takeProviderCall(signal);
+          assertActive();
+          if (retryAfter) {
+            if (attempts.length > 0) retryOutcome = "no_budget";
+            throw new AiProviderError("rateLimit");
+          }
+        }
         upstreamStatus = undefined;
         headersReceived = undefined;
         const attempt = { attempt: attempts.length + 1, upstreamStatus: null as number | null, remainingMs: remainingMs() };

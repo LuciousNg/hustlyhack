@@ -10,6 +10,27 @@ The server controls the rubric, persona policy, model, provider endpoint and sys
 
 The bounded provider deadline covers headers and response streaming. Network failures, auth failures, upstream quota, timeouts, malformed or truncated responses and invalid structured output use sanitized errors. Each admitted generation uses one local allowance unit, and an optional direct Google Gemini Native retry consumes another unit before dispatch. The generation slot and duplicate reservation remain active through retry backoff and are released on failure. A failed attempt still consumes its allowance. [AI retry policy](./ai-provider.md#retry-policy)
 
+## Shared protection for hosted live
+
+On Vercel Preview and Production, live Arena POSTs require shared protection. On other hosts, set `AI_RESOURCE_PROTECTION=shared` for the public live profile. The Vercel check uses exposed system environment variables. A setting of `local` cannot disable it on detected hosted Vercel invocations. Local live can keep process-local limits. Mock skips the shared store, including in Preview.
+
+After process-local rate admission and before reading the body, each live Arena POST reserves one shared admission. After request validation and local reservation, the provider adapter reserves one shared attempt immediately before **each** upstream dispatch, including a retry. Both routes and all instances with the same store and namespace use the same two counters. A single Redis `EVAL` checks the limit, increments on admission and attaches expiry to a new counter. The admission window is 60 seconds and the provider window is 3,600 seconds, each starting with its first debit. Node restarts have no effect on these windows. The store receives commands, limit values and counter keys without session identifiers or practice data. [Upstash REST](https://upstash.com/docs/redis/features/restapi) · [Redis atomic scripts](https://redis.io/docs/latest/interact/programmability/eval-intro/)
+
+| Server variable | Hosted live value |
+| --- | --- |
+| `AI_RESOURCE_PROTECTION` | Set to `shared` explicitly for deployed live profiles. Vercel-hosted live also requires shared protection by detection. |
+| `UPSTASH_REDIS_REST_URL` | Write-capable Upstash regional database REST origin over HTTPS. |
+| `UPSTASH_REDIS_REST_TOKEN` | Server-side write credential for that database. |
+| `AI_SHARED_BUDGET_NAMESPACE` | Stable shared name, 1–64 lowercase letters, digits or hyphens, starting with a letter or digit. |
+| `AI_SHARED_REQUESTS_PER_MINUTE` | Required whole number from 1 to 10,000. Counts both Arena POSTs across instances. |
+| `AI_SHARED_PROVIDER_CALLS_PER_HOUR` | Required whole number from 1 to 10,000. Counts first attempts and retries across both routes and instances. |
+
+Set both limits deliberately and use the same values, namespace and database across deployments that share a credential and budget. Keep keys through redeploys and rollbacks. Provision a durable regional store with eviction disabled for these counters. Deleting keys, switching namespaces or losing store state invalidates the budget. Fixed windows can allow adjacent bursts across a boundary. Provider-side quotas remain necessary.
+
+Exhaustion returns `429 RATE_LIMITED`. Shared admission supplies `Retry-After` from the counter TTL. Missing or invalid configuration, store failure or an invalid reply fails with a sanitized `503 AI_UNAVAILABLE`; an elapsed provider deadline still applies. Each Redis operation is bounded to 1.5 seconds. Dispatch requires an acknowledged debit. A lost Redis reply or a failed provider attempt never triggers a refund. A rejected retry cannot dispatch, and live cannot fall back to mock or process-only protection.
+
+Concurrency and duplicate reservations remain process-local. Changing a session ID can change its duplicate fingerprint, and a separate instance can have a separate local reservation. Neither changes the two shared counters. WAF is still required for caller traffic and early admission protection. Add shared in-flight leases if the deployment needs a hard cross-instance concurrency ceiling. Stub tests exercise the wire format, independent local guards, retry and outage paths. Actual store behavior, eviction and failover need hosted verification.
+
 ## Server settings
 
 Set the following in the server environment or use the defaults in `.env.example`. Changes take effect when the Node.js process restarts. Values must be integers within the listed ranges. Invalid settings fail closed on the two POST routes with a generic `500`.

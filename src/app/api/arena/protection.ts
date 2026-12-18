@@ -2,7 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { ERROR_STATUS, type ApiErrorResponse, type QuestionRequest } from "@/contracts/arena-api";
 
 export type ArenaEndpoint = "question" | "verdict";
-type LimitReason = "request_rate" | "generation_quota" | "concurrency" | "duplicate" | "snapshot_capacity";
+type LimitReason = "request_rate" | "shared_request_rate" | "generation_quota" | "concurrency" | "duplicate" | "snapshot_capacity";
 
 const configFields = {
   requestLimit: { env: "AI_RATE_MAX_REQUESTS", fallback: 60, max: 10_000 },

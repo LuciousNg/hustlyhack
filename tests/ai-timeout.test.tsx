@@ -84,7 +84,11 @@ test("invalid live timeout settings fail before transport and mock ignores them"
 test("hosted Vercel live deadlines leave room for request reading and preserve local and mock behavior", async () => {
   const fetch = async () => assert.fail("Configuration checks must not send provider requests");
   for (const VERCEL_ENV of ["preview", "production", undefined]) {
-    const hosted = { ...env, VERCEL: "1", VERCEL_ENV, AI_TIMEOUT_FAST_MS: "60000", AI_TIMEOUT_REASONING_MS: "90000" };
+    const hosted = {
+      ...env, VERCEL: "1", VERCEL_ENV, AI_TIMEOUT_FAST_MS: "60000", AI_TIMEOUT_REASONING_MS: "90000",
+      UPSTASH_REDIS_REST_URL: "https://timeout-test.upstash.io", UPSTASH_REDIS_REST_TOKEN: "synthetic-store-key",
+      AI_SHARED_BUDGET_NAMESPACE: "timeout-tests", AI_SHARED_REQUESTS_PER_MINUTE: "60", AI_SHARED_PROVIDER_CALLS_PER_HOUR: "120",
+    };
     assert.equal(createAiProvider({ env: hosted, fetch }).mode, "live");
     for (const variable of ["AI_TIMEOUT_FAST_MS", "AI_TIMEOUT_REASONING_MS"]) {
       assert.throws(() => createAiProvider({ env: { ...hosted, [variable]: "90001" }, fetch }),
