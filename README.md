@@ -16,6 +16,8 @@ BE-07 adds process-local request limits, bounded AI concurrency and short duplic
 
 Vercel is the selected host. Both Arena POSTs declare a 120-second Node.js Function duration. Use a protected mock Preview for hosted verification. Anonymous public live remains blocked pending deployed WAF rules, a shared attempt and concurrency budget, and verified provider limits. [Vercel deployment guide](./docs/vercel-deployment.md)
 
+The proposed Hustlyspace integration uses an anonymous deep link to Arena and a return link to the public competition page. Shared helpers validate the navigation metadata and select from the existing challenge catalog. Frontend wiring and host approval remain pending. [Hustlyspace integration contract](./docs/hustlyspace-integration.md)
+
 ## Problem
 
 Students often lack a realistic rehearsal before entering a contest: they may not know how judges interpret the rubric, what assumptions they will be challenged on, or which parts of their work need improvement. At the same time, contest organizers may have reusable briefs, rubrics and learning materials from prior seasons, subject to permission.
@@ -148,12 +150,14 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   │   ├── engine.ts
 │   │   │   ├── index.ts
 │   │   │   └── prompt.ts
+│   │   ├── hustlyspace-integration.ts
 │   │   └── war-room/
 │   │       ├── engine.ts
 │   │       └── prompt.ts
 │   ├── contracts/
 │   │   ├── arena-api.ts
-│   │   └── arena-validation.ts
+│   │   ├── arena-validation.ts
+│   │   └── hustlyspace-integration.ts
 │   ├── data/
 │   │   └── challenges.ts
 │   └── types/
@@ -175,6 +179,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── evaluation.test.tsx
 │   ├── evidence-resolution.test.tsx
 │   ├── gemini-provider.test.tsx
+│   ├── hustlyspace-integration.test.tsx
 │   ├── scaffold.test.tsx
 │   ├── verdict-api.test.tsx
 │   └── war-room.test.tsx
@@ -187,6 +192,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
     ├── deployment.md
     ├── evaluation.md
     ├── HACK@HUSTLY-Booklet.pdf
+    ├── hustlyspace-integration.md
     ├── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
     ├── security.md
     ├── vercel-deployment.md
