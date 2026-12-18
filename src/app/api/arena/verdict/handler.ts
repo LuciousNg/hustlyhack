@@ -32,8 +32,8 @@ export async function handleVerdict(
   request: Request,
   evaluate: Evaluate,
   generate: GenerateArenaResponse = runGeneration,
+  requestId: string = randomUUID(),
 ): Promise<Response> {
-  const requestId = randomUUID();
   try {
     const payload = await readArenaJson(request);
     if (!payload.ok) return errorResponse(payload.code);

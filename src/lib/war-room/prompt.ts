@@ -3,10 +3,10 @@ import { evidenceHint, resolveEvidence } from "@/lib/ai/evidence-resolution";
 import type { Challenge } from "@/types/arena";
 
 const objectives = [
-  "Probe target users, expected value or resource feasibility. Pick the most consequential assumption in the proposal.",
-  "Test an assumption, contradiction or unsupported claim in answer 1. Ask for evidence or a concrete check that advances question 1.",
-  "Use the latest answer to probe a risk, data gap, metric, assumption or alternative the first two questions left underexplored.",
-  "Probe a concrete implementation choice suited to the challenge: workflow, architecture, edge case, data, testing or failure recovery. Revisit time or staffing only for a new technical consequence.",
+  "Test the key assumption about user needs, value, feasibility or resources.",
+  "Probe an assumption, contradiction or unsupported claim in answer 1. Ask for evidence or a concrete test that advances question 1.",
+  "Prioritize an untested assumption, metric, data gap, risk or alternative. Avoid rephrasing resource concerns.",
+  "Probe a concrete implementation decision about data flow, conflicts, consistency, failures, tests or edge cases. Ask how a specific case would work or be tested.",
 ];
 
 export function buildQuestionPrompt(challenge: Challenge, request: QuestionRequest) {
@@ -20,8 +20,8 @@ export function buildQuestionPrompt(challenge: Challenge, request: QuestionReque
   const quote = Array.from(target.slice(start)).slice(0, 100).join("").trimEnd();
   const hint = evidenceHint(previous ? { source: "answer", turn: turn - 1, quote } : { source: "submission", quote }, request);
   const sourceRule = previous
-    ? `Ground the question in the latest answer. evidence.source="answer", evidence.turn=followUpToTurn=${turn - 1}.`
-    : 'Challenge a submission claim. evidence.source="submission"; omit evidence.turn and followUpToTurn.';
+    ? `Cite the latest answer. evidence.source="answer", evidence.turn=followUpToTurn=${turn - 1}.`
+    : 'Cite a submission claim. evidence.source="submission". Omit evidence.turn and followUpToTurn.';
 
   return {
     turn,
@@ -29,11 +29,11 @@ export function buildQuestionPrompt(challenge: Challenge, request: QuestionReque
     evidenceHint: hint,
     systemInstructions: [
       `Practice judge ${persona}. ${objectives[turn - 1]}`,
-      "Use the brief and rubric. Ask one focused question. Avoid invented facts, scores and solutions.",
-      ...(previous ? ["Review topics in previousTurns. Avoid rephrasing a question or revisiting a topic without a new line of inquiry."] : []),
+      "Use the brief and rubric. Ask one focused question grounded in the quote. Avoid invented facts, scores and solutions.",
+      ...(turn > 2 ? ["Use the submission and previousTurns to find a new implication of the quoted claim that prior questions left open."] : []),
       sourceRule,
-      `JSON fields: turn=${turn}, persona="${persona}", question (one short sentence, max ${LIMITS.question} UTF-16 units), intent (one public phrase), evidence {source,quote} and turn fields as specified.`,
-      "Copy one contiguous quote occurring exactly once in its source. Preserve case, whitespace and punctuation. Use evidenceHint if relevant. Omit start and end.",
+      `JSON: turn=${turn}, persona="${persona}", question (one sentence, max ${LIMITS.question} UTF-16 units), intent (short public purpose), evidence {source,quote} and turn fields above.`,
+      "Copy a contiguous verbatim quote occurring once in its source. Use evidenceHint only if relevant. Omit start and end.",
     ].join("\n"),
     input: JSON.stringify({
       brief: {

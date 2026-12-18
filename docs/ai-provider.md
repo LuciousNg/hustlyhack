@@ -213,9 +213,9 @@ Look for `war_room_question_timing` in server logs. It records status, mode, pur
 
 ### Turn objectives and transcript coverage
 
-Turn 1 probes target users, expected value or resource feasibility. Turn 2 follows a claim, assumption or contradiction in the first answer and asks for a concrete check. Turn 3 uses the latest answer to pursue a risk, metric, data gap or alternative the first two questions left underexplored. Turn 4 probes an implementation decision suited to the challenge, such as an edge case, testing or recovery. It revisits time or staffing only when there is a new technical consequence.
+Turn 1 probes user needs, value, feasibility or resources. Turn 2 asks for evidence or a concrete test of an assumption, contradiction or unsupported claim in the first answer. Turn 3 prioritizes an unexplored weakness in an assumption, metric, dataset, risk or alternative. Turn 4 tests a concrete implementation decision, such as how the design handles data flow, conflicting operations or failures.
 
-The prompt uses the existing question-and-answer history to identify covered topics. It sends no topic labels or additional provider request. The engine still rejects repeated normalized question text and requires evidence from the latest answer after Turn 1. Topic diversity and follow-up depth are prompt instructions and still require live review.
+Turns 3 and 4 use a quote from the latest answer to ground a new implication, drawing on the submission and previous turns for context. The engine rejects repeated normalized question text and, after Turn 1, requires the citation and `followUpToTurn` to reference the latest answer. The prompts guide topic selection and technical depth in the existing generation call. Live review is needed to judge those qualities.
 
 BE-08.5L replayed the same synthetic submission and answered history from BE-08.5K through both prompt builders. The table measures UTF-8 bytes before the common adapter instructions, JSON wrapping and native schema. The input data size stayed the same in every case.
 

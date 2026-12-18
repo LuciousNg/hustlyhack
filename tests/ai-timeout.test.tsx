@@ -81,6 +81,31 @@ test("invalid live timeout settings fail before transport and mock ignores them"
   assert.deepEqual(await mock.generate(generation), { mode: "mock", value: { ok: true } });
 });
 
+test("hosted Vercel live deadlines leave room for request reading and preserve local and mock behavior", async () => {
+  const fetch = async () => assert.fail("Configuration checks must not send provider requests");
+  for (const VERCEL_ENV of ["preview", "production", undefined]) {
+    const hosted = {
+      ...env, VERCEL: "1", VERCEL_ENV, AI_TIMEOUT_FAST_MS: "60000", AI_TIMEOUT_REASONING_MS: "90000",
+      UPSTASH_REDIS_REST_URL: "https://timeout-test.upstash.io", UPSTASH_REDIS_REST_TOKEN: "synthetic-store-key",
+      AI_SHARED_BUDGET_NAMESPACE: "timeout-tests", AI_SHARED_REQUESTS_PER_MINUTE: "60", AI_SHARED_PROVIDER_CALLS_PER_HOUR: "120",
+    };
+    assert.equal(createAiProvider({ env: hosted, fetch }).mode, "live");
+    for (const variable of ["AI_TIMEOUT_FAST_MS", "AI_TIMEOUT_REASONING_MS"]) {
+      assert.throws(() => createAiProvider({ env: { ...hosted, [variable]: "90001" }, fetch }),
+        { code: "AI_UNAVAILABLE", status: 503 });
+    }
+  }
+
+  const extendedLocal = { ...env, AI_TIMEOUT_REASONING_MS: "120000" };
+  assert.equal(createAiProvider({ env: extendedLocal, fetch }).mode, "live");
+  assert.equal(createAiProvider({ env: { ...extendedLocal, VERCEL: "1", VERCEL_ENV: "development" }, fetch }).mode, "live");
+  const mock = createAiProvider({
+    env: { AI_MODE: "mock", VERCEL: "1", VERCEL_ENV: "preview", AI_TIMEOUT_REASONING_MS: "120000" },
+    mock: { output: { ok: true } }, fetch,
+  });
+  assert.deepEqual(await mock.generate(generation), { mode: "mock", value: { ok: true } });
+});
+
 test("the configured deadline covers the body even after headers arrive", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   t.mock.method(console, "info", () => {});

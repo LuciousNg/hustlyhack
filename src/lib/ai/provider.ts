@@ -10,6 +10,7 @@ import type { OutputSchema } from "./output-schema";
 import { AiProviderError, type AiFailure } from "./provider-error";
 import { object, parseJson, readResponse } from "./provider-response";
 import { configuredRetries, MIN_RETRY_ATTEMPT_MS, retryDelay, retryTiming } from "./retry-policy";
+import { createSharedAiProtection } from "./shared-protection";
 
 export type ModelPurpose = "fast" | "reasoning";
 
@@ -42,11 +43,14 @@ export interface AiProvider {
 type ProviderOptions = {
   env?: Readonly<Record<string, string | undefined>>;
   fetch?: typeof fetch;
+  resourceFetch?: typeof fetch;
   mock?: { output: unknown } | { failure: AiFailure };
   timing?: Partial<typeof retryTiming>;
 };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+// The Arena functions allow 120 s. Reserve 10 s for reading the request and 20 s for other work.
+const VERCEL_MAX_PROVIDER_TIMEOUT_MS = 90_000;
 type ReasoningEffort = "low" | "medium" | "high";
 
 function configuredTimeout(value: string | undefined) {
@@ -66,6 +70,15 @@ function reasoningEffort(value: string | undefined): ReasoningEffort | undefined
 }
 
 function liveConfig(env: NonNullable<ProviderOptions["env"]>) {
+  const timeouts = {
+    fast: configuredTimeout(env.AI_TIMEOUT_FAST_MS),
+    reasoning: configuredTimeout(env.AI_TIMEOUT_REASONING_MS),
+  };
+  if (env.VERCEL === "1" && env.VERCEL_ENV !== "development" &&
+      Math.max(timeouts.fast, timeouts.reasoning) > VERCEL_MAX_PROVIDER_TIMEOUT_MS) {
+    throw new AiProviderError("configuration");
+  }
+
   const provider = env.AI_PROVIDER?.trim() ?? "openai-compatible";
   if (provider !== "openai-compatible" && provider !== "anthropic" && provider !== "gemini-native") {
     throw new AiProviderError("configuration");
@@ -99,10 +112,7 @@ function liveConfig(env: NonNullable<ProviderOptions["env"]>) {
     retryEnabled: configuredRetries(env.AI_MAX_RETRIES) === 1 &&
       provider === "gemini-native" && env.AI_GEMINI_AUTH_MODE === "google-api-key",
     models: { fast, reasoning },
-    timeouts: {
-      fast: configuredTimeout(env.AI_TIMEOUT_FAST_MS),
-      reasoning: configuredTimeout(env.AI_TIMEOUT_REASONING_MS),
-    },
+    timeouts,
     efforts: {
       fast: provider === "gemini-native" ? undefined : reasoningEffort(env.AI_REASONING_EFFORT_FAST),
       reasoning: provider === "gemini-native" ? undefined : reasoningEffort(env.AI_REASONING_EFFORT_REASONING),
@@ -202,7 +212,7 @@ function responseFailure(status: number, anthropic: boolean): AiFailure {
   return "unavailable";
 }
 
-export function createAiProvider({ env = processEnv, fetch: send = fetch, mock, timing }: ProviderOptions = {}): AiProvider {
+export function createAiProvider({ env = processEnv, fetch: send = fetch, resourceFetch, mock, timing }: ProviderOptions = {}): AiProvider {
   if (env.AI_MODE === "mock") {
     return {
       mode: "mock",
@@ -233,6 +243,7 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock, 
   }
   if (env.AI_MODE !== "live") throw new AiProviderError("configuration");
   const { provider, key, transport, models, efforts, timeouts, retryEnabled } = liveConfig(env);
+  const shared = createSharedAiProtection(env, resourceFetch);
   const { now, wallNow, random, wait } = { ...retryTiming, ...timing };
   const isAnthropic = provider === "anthropic";
 
@@ -274,6 +285,14 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock, 
       }
       async function sendAttempt() {
         assertActive();
+        if (shared) {
+          const retryAfter = await shared.takeProviderCall(signal);
+          assertActive();
+          if (retryAfter) {
+            if (attempts.length > 0) retryOutcome = "no_budget";
+            throw new AiProviderError("rateLimit");
+          }
+        }
         upstreamStatus = undefined;
         headersReceived = undefined;
         const attempt = { attempt: attempts.length + 1, upstreamStatus: null as number | null, remainingMs: remainingMs() };
@@ -354,6 +373,7 @@ export function createAiProvider({ env = processEnv, fetch: send = fetch, mock, 
           bodyReadMs: bodyReadMs === undefined ? null : round(bodyReadMs),
           providerMs: round(now() - started),
           attemptCount: attempts.length,
+          retryCount: Math.max(0, attempts.length - 1),
           attempts,
           retryEligibility,
           retryDelayMs,
