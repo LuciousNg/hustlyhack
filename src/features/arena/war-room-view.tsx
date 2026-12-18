@@ -102,19 +102,23 @@ export function QuestionBlock({ question, onEvidence }: {
 type Props = {
   challenge: Challenge;
   submission: string;
+  sessionId: string;
+  onProgress: (update: Extract<import("./session").SessionAction, { type: "progress" }>) => void;
   onExit: () => void;
   onVerdict: (response: VerdictResponse, turns: VerdictRequest["turns"]) => void;
 };
 
-export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
+export function WarRoom({ challenge, submission, sessionId, onProgress, onExit, onVerdict }: Props) {
   const [room, dispatch] = useReducer(roomReducer, initialRoom);
   const [leaving, setLeaving] = useState(false);
   const [showEvidence, setShowEvidence] = useState(false);
   const highlight = useRef<HTMLElement>(null);
-  const sessionId = useRef("");
   const current = useRef<HTMLElement>(null);
   const feedback = useRef<HTMLElement>(null);
   const { pending, draft, turns, status, mode } = room;
+  useEffect(() => {
+    if (status === "answering" || status === "ready") onProgress({ type: "progress", turns, pending: pending ?? null });
+  }, [status, turns, pending, onProgress]);
   const loading = status === "loading";
   const ready = status === "ready";
   const evidence = pending?.evidence;
@@ -136,7 +140,7 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
     setEvaluating(true);
     setVerdictError(undefined);
     const result = await requestVerdict(
-      { sessionId: sessionId.current, challengeId: challenge.id, submission, turns },
+      { sessionId, challengeId: challenge.id, submission, turns },
       challenge, mode, AbortSignal.any([controller.signal, AbortSignal.timeout(130_000)]),
     );
     if (controller.signal.aborted) return;
@@ -154,9 +158,8 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
     const controller = new AbortController();
     // Defer until the effect survives React's development setup/cleanup cycle.
     const start = window.setTimeout(async () => {
-      sessionId.current ||= crypto.getRandomValues(new Uint32Array(4)).join("-");
       const request = {
-        sessionId: sessionId.current, challengeId: challenge.id, submission, turns: answered(room),
+        sessionId, challengeId: challenge.id, submission, turns: answered(room),
       };
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(130_000)]);
       const result = await requestQuestion(request, challenge, signal, room.mode);
@@ -166,7 +169,7 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
       window.clearTimeout(start);
       controller.abort();
     };
-  }, [room, challenge, submission]);
+  }, [room, challenge, submission, sessionId]);
 
   useEffect(() => {
     if (pending || ready) current.current?.focus();

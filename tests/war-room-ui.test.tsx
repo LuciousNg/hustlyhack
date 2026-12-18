@@ -31,7 +31,7 @@ function response(request: QuestionRequest) {
 test("practice panel identifies the current judge without offering preview switches", () => {
   const html = renderToStaticMarkup(
     <ArenaThemeProvider>
-      <WarRoom challenge={challenge} submission={initial.submission} onExit={() => {}} onVerdict={() => {}} />
+      <WarRoom sessionId={initial.sessionId} onProgress={() => {}} challenge={challenge} submission={initial.submission} onExit={() => {}} onVerdict={() => {}} />
     </ArenaThemeProvider>,
   );
   assert.match(html, /aria-label="Judges"/);

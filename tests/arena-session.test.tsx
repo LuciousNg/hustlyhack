@@ -1,88 +1,88 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import example from "../docs/verdict-http-example.json";
-import { validateVerdictRequest, validateVerdictResponse } from "../src/contracts/arena-validation";
-import { getChallengeRepository } from "../src/lib/challenge-repository";
-import {
-  initialSession,
-  MAX_CHARACTERS,
-  parseDraft,
-  sessionReducer as reduce,
-  timeLeft,
-} from "../src/features/arena/session";
+import { LIMITS } from "../src/contracts/arena-api";
+import { validatePracticeSession, validateVerdictRequest, validateVerdictResponse } from "../src/contracts/arena-validation";
+import { arenaChallenge } from "../src/features/arena/arena-catalog";
+import { restoreSprint, startSprint, updateSession } from "../src/features/arena/session";
 
-const home = initialSession(1);
-const brief = reduce(home, { type: "brief" });
-const sprint = reduce(brief, { type: "sprint" });
-const written = reduce(sprint, { type: "write", draft: "Synthetic plan" });
+const challenge = arenaChallenge(example.request.challengeId)!;
+const catalog = [challenge.serverChallenge!];
+const now = Date.parse("2026-12-18T12:30:00.123Z");
+const duration = challenge.durationMinutes * 60_000;
 
-test("session requires briefing, review and confirmation in order", () => {
-  assert.equal(home.phase, "browsing");
-  assert.equal(brief.phase, "briefing");
-  assert.equal(sprint.phase, "sprinting");
-  assert.equal(reduce(home, { type: "sprint" }), home);
-  assert.equal(reduce(written, { type: "confirm", now: 10 }), written);
-  const review = reduce(written, { type: "review" });
-  assert.equal(review.phase, "submitting");
-  assert.deepEqual(reduce(review, { type: "edit" }), written);
-  const room = reduce(review, { type: "confirm", now: 20 });
-  assert.equal(room.phase, "war_room");
-  assert.equal(reduce(room, { type: "write", draft: "" }), room);
-  assert.deepEqual(reduce(room, { type: "edit" }), written);
-  const catalog = getChallengeRepository().listChallenges();
+test("start and resume preserve canonical identity and UTC deadlines, including after expiry", () => {
+  const session = startSprint(challenge, "", now);
+  assert.match(session.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  assert.ok(session.id.length <= LIMITS.id);
+  assert.equal(session.startedAt, "2026-12-18T12:30:00.123Z");
+  assert.equal(session.expiresAt, new Date(now + duration).toISOString());
+  assert.deepEqual(restoreSprint(challenge, JSON.stringify(session), now + duration + 1), session);
+  assert.equal(validatePracticeSession(session, catalog).ok, true);
+  for (const patch of [{ id: "BAD_ID" }, { challengeId: "other" }, { expiresAt: session.startedAt }, { state: "examining" }]) {
+    assert.throws(() => restoreSprint(challenge, JSON.stringify({ ...session, ...patch })));
+  }
+});
+
+test("old running and paused saves retain their text and remaining time during migration", () => {
+  for (const deadline of [null, now + 500]) {
+    const legacy = { draft: " old draft\n", remainingMs: 1000, deadline };
+    const restored = restoreSprint(challenge, JSON.stringify(legacy), now);
+    assert.equal(restored.submission, legacy.draft);
+    assert.equal(Date.parse(restored.expiresAt!), deadline ?? now + 1000);
+  }
+  assert.throws(() => restoreSprint(challenge, "{"));
+  assert.throws(() => restoreSprint(challenge, JSON.stringify({ draft: 4 })));
+});
+
+test("draft updates enforce UTF-16 bounds, reject blank submissions and freeze the exact text", () => {
+  const sprint = startSprint(challenge);
+  const apply = (draft: string) => updateSession(challenge, sprint, { type: "write", draft });
+  for (const draft of ["", "  \n\t"]) {
+    const blank = apply(draft);
+    assert.equal(updateSession(challenge, blank, { type: "submit" }), blank);
+  }
+  const exact = " " + "😀".repeat(7999) + "\n";
+  assert.equal(exact.length, LIMITS.submission);
+  assert.equal(apply(exact + "x"), sprint);
+  const written = apply(exact);
+  const submitted = updateSession(challenge, written, { type: "submit" });
+  assert.equal(submitted.state, "submitted");
+  assert.equal(submitted.submission, exact);
+  const room = updateSession(challenge, submitted, { type: "examine" });
+  for (const frozen of [submitted, room]) {
+    assert.equal(updateSession(challenge, frozen, { type: "write", draft: "changed" }), frozen);
+    assert.equal(frozen.id, sprint.id);
+    assert.equal(frozen.submission, exact);
+  }
+});
+
+test("expired sprint can finish all four turns; improving starts a fresh examination history", () => {
   const request = validateVerdictRequest(example.request, catalog);
   assert.ok(request.ok);
-  const result = validateVerdictResponse(example.response, request.value, catalog);
-  assert.ok(result.ok);
-  const action = { type: "verdict" as const, response: result.value, turns: request.value.turns };
-  assert.equal(reduce(written, action), written);
-  const scored = reduce(room, action);
-  assert.equal(scored.phase, "verdict");
-  assert.deepEqual(reduce(scored, { type: "improve", minutes: 35 }), {
-    phase: "sprinting", draft: written.draft, deadline: null, remainingMs: 2100000,
+  const response = validateVerdictResponse(example.response, request.value, catalog);
+  assert.ok(response.ok);
+  let session = startSprint(challenge, request.value.submission, 0);
+  session = updateSession(challenge, session, { type: "submit" });
+  session = updateSession(challenge, session, { type: "examine" });
+  const turns = request.value.turns;
+  const progress = (count: number) => updateSession(challenge, session, {
+    type: "progress", turns: turns.slice(0, count), pending: turns[count]?.question ?? null,
   });
-});
-
-test("invalid drafts stay editable and pasted text is never truncated", () => {
-  for (const draft of ["", " \n ", "x".repeat(MAX_CHARACTERS + 1)]) {
-    const state = reduce(sprint, { type: "write", draft });
-    assert.equal(reduce(state, { type: "review" }), state);
-    assert.equal(state.draft, draft);
-  }
-  const limit = reduce(sprint, { type: "write", draft: "x".repeat(MAX_CHARACTERS) });
-  assert.equal(reduce(limit, { type: "review" }).phase, "submitting");
-});
-
-test("pause and resume preserve partial seconds and expiry keeps the response", () => {
-  const running = reduce(written, { type: "run", now: 500 });
-  assert.equal(reduce(running, { type: "run", now: 800 }), running);
-  const paused = reduce(running, { type: "pause", now: 1750 });
-  assert.equal(timeLeft(paused, 100000), 58750);
-  const resumed = reduce(paused, { type: "run", now: 100000 });
-  assert.equal(timeLeft(resumed, 200000), 0);
-  assert.equal(resumed.draft, written.draft);
-  assert.equal(reduce(resumed, { type: "write", draft: "Updated" }).draft, "Updated");
-  const review = reduce(resumed, { type: "review" });
-  const room = reduce(review, { type: "confirm", now: 101000 });
-  assert.equal(timeLeft(room, 200000), 57750);
-});
-
-test("recovery restores the prior phase and draft", () => {
-  const error = reduce(written, { type: "fail", message: "Retry" });
-  assert.equal(error.phase, "error");
-  assert.equal(reduce(error, { type: "review" }), error);
-  assert.deepEqual(reduce(error, { type: "recover" }), written);
-});
-
-test("restore validates clock bounds and ignores stored phase and extra fields", () => {
-  const raw = { draft: "Plan", remainingMs: 5000, deadline: 8000 };
-  const saved = parseDraft(JSON.stringify({ ...raw, phase: "war_room" }), 60000, 5000);
-  assert.deepEqual(saved, raw);
-  const restored = reduce(brief, { type: "sprint", saved });
-  assert.equal(timeLeft(restored, 5000), 3000);
-  assert.equal(restored.phase, "sprinting");
-  for (const bad of [{ draft: 1 }, { remainingMs: -1 }, { remainingMs: 60001 }, { deadline: 10001 }]) {
-    assert.throws(() => parseDraft(JSON.stringify({ ...raw, ...bad }), 60000, 5000));
-  }
-  assert.throws(() => parseDraft("{", 60000, 5000));
+  for (let i = 0; i <= turns.length; i++) session = progress(i);
+  assert.equal(session.turns.length, 4);
+  assert.equal(progress(0), session);
+  const finish = (sessionId: string) => updateSession(challenge, session, {
+    type: "complete", response: { ...response.value, sessionId },
+  });
+  assert.equal(finish("other-session"), session);
+  const completed = finish(session.id);
+  assert.equal(completed.state, "completed");
+  assert.equal(validatePracticeSession(completed, catalog).ok, true);
+  const retry = startSprint(challenge, completed.submission!);
+  assert.notEqual(retry.id, completed.id);
+  assert.equal(retry.state, "sprinting");
+  assert.equal(retry.submission, completed.submission);
+  assert.deepEqual(retry.turns, []);
+  assert.equal(retry.verdict, null);
 });

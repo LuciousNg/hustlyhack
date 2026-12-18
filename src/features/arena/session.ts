@@ -1,111 +1,91 @@
-import type { VerdictResponse } from "@/contracts/arena-api";
-import type { WarRoomTurn } from "@/types/arena";
-
-export const MAX_CHARACTERS = 6000;
+import { LIMITS, type VerdictResponse } from "@/contracts/arena-api";
+import { validatePracticeSession, validateSessionTransition } from "@/contracts/arena-validation";
+import type { JudgeQuestion, PracticeSession, WarRoomTurn } from "@/types/arena";
+import type { ChallengeDetail } from "./types";
 
 export function draftError(draft: string) {
+  if (draft.length > LIMITS.submission) return `Remove ${draft.length - LIMITS.submission} UTF-16 units to continue.`;
   if (!draft.trim()) return "Write your response before entering the War Room.";
-  if (draft.length > MAX_CHARACTERS) {
-    return `Remove ${draft.length - MAX_CHARACTERS} characters to continue.`;
+}
+
+function checked(challenge: ChallengeDetail, next: PracticeSession, before?: PracticeSession) {
+  // Local preview prompts do not have a server rubric and never enter examination.
+  const canonical = challenge.serverChallenge;
+  if (!canonical) return next;
+  const result = before && before.state !== next.state
+    ? validateSessionTransition(before, next, [canonical])
+    : validatePracticeSession(next, [canonical]);
+  if (!result.ok) throw new Error("Invalid practice session update.");
+  return result.value;
+}
+
+export function startSprint(challenge: ChallengeDetail, draft = "", now = Date.now()) {
+  if (draft.length > LIMITS.submission) throw new Error("Saved draft exceeds the submission limit.");
+  const ready = checked(challenge, {
+    id: crypto.randomUUID().toLowerCase(), challengeId: challenge.id, state: "ready",
+    startedAt: null, expiresAt: null, submission: null, turns: [], pendingQuestion: null, verdict: null,
+  });
+  return checked(challenge, {
+    ...ready, state: "sprinting", submission: draft, startedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + challenge.durationMinutes * 60_000).toISOString(),
+  }, ready);
+}
+
+export function restoreSprint(challenge: ChallengeDetail, raw: string | null, now = Date.now()) {
+  if (raw === null) return startSprint(challenge, "", now);
+  const data = JSON.parse(raw);
+  if (data && "draft" in data) {
+    // Draft-only copies include legacy v1 saves and text retained after submission.
+    const { draft, remainingMs, deadline } = data;
+    const duration = challenge.durationMinutes * 60_000;
+    if (typeof draft !== "string" || !Number.isSafeInteger(remainingMs) || remainingMs < 0 || remainingMs > duration ||
+      (deadline !== null && (!Number.isSafeInteger(deadline) || deadline < 0 || deadline > now + remainingMs))) {
+      throw new Error("Invalid saved draft.");
+    }
+    return startSprint(challenge, draft, (deadline ?? now + remainingMs) - duration);
   }
+  const canonical = challenge.serverChallenge;
+  const result = canonical && validatePracticeSession(data, [canonical]);
+  if (!result?.ok || result.value.state !== "sprinting") throw new Error("Invalid saved sprint.");
+  return result.value;
 }
 
-type Phase = "browsing" | "briefing" | "sprinting" | "submitting" | "war_room";
-
-export interface SprintDraft {
-  draft: string;
-  remainingMs: number;
-  deadline: number | null;
-}
-
-export type Session = SprintDraft & (
-  | { phase: Phase }
-  | { phase: "verdict"; response: VerdictResponse; turns: WarRoomTurn[] }
-  | { phase: "error"; message: string; recoverTo: Phase }
-);
-
-type Action =
-  | { type: "brief" | "review" | "edit" | "recover" }
-  | { type: "verdict"; response: VerdictResponse; turns: WarRoomTurn[] }
-  | { type: "improve"; minutes: number }
-  | { type: "sprint"; saved?: SprintDraft }
+export type SessionAction =
   | { type: "write"; draft: string }
-  | { type: "run" | "pause" | "confirm"; now: number }
-  | { type: "fail"; message: string };
+  | { type: "submit" | "examine" }
+  | { type: "progress"; turns: WarRoomTurn[]; pending: JudgeQuestion | null }
+  | { type: "complete"; response: VerdictResponse };
 
-export function initialSession(minutes: number): Session {
-  return { phase: "browsing", draft: "", remainingMs: minutes * 60000, deadline: null };
-}
-
-export function timeLeft(clock: SprintDraft, now: number) {
-  return clock.deadline === null
-    ? clock.remainingMs
-    : Math.max(0, Math.min(clock.remainingMs, clock.deadline - now));
-}
-
-// Only restore draft fields. A reload never confirms a submission.
-export function parseDraft(raw: string, duration: number, now: number): SprintDraft {
-  const { draft, remainingMs, deadline } = JSON.parse(raw);
-  if (
-    typeof draft !== "string" ||
-    !Number.isSafeInteger(remainingMs) || remainingMs < 0 || remainingMs > duration ||
-    (deadline !== null && (!Number.isSafeInteger(deadline) || deadline < 0 || deadline > now + remainingMs))
-  ) throw new Error("Invalid saved sprint");
-  return { draft, remainingMs, deadline };
-}
-
-export function sessionReducer(state: Session, action: Action): Session {
-  if (state.phase === "verdict") {
-    if (action.type !== "improve") return state;
-    return { ...initialSession(action.minutes), phase: "sprinting", draft: state.draft };
-  }
-  if (state.phase === "error") {
-    if (action.type !== "recover") return state;
-    const { draft, remainingMs, deadline, recoverTo } = state;
-    return { draft, remainingMs, deadline, phase: recoverTo };
-  }
+export function updateSession(challenge: ChallengeDetail, current: PracticeSession, action: SessionAction) {
   switch (action.type) {
-    case "brief":
-      if (state.phase === "browsing") return { ...state, phase: "briefing" };
-      break;
-    case "sprint":
-      if (state.phase === "briefing") return { ...state, ...action.saved, phase: "sprinting" };
-      break;
     case "write":
-      if (state.phase === "sprinting") return { ...state, draft: action.draft };
+      if (current.state === "sprinting" && action.draft.length <= LIMITS.submission)
+        return checked(challenge, { ...current, submission: action.draft }, current);
       break;
-    case "run":
-      if (state.phase === "sprinting" && state.deadline === null && state.remainingMs > 0) {
-        return { ...state, deadline: action.now + state.remainingMs };
+    case "submit":
+      if (current.state === "sprinting" && !draftError(current.submission ?? ""))
+        return checked(challenge, { ...current, state: "submitted" }, current);
+      break;
+    case "examine":
+      if (challenge.serverChallenge && current.state === "submitted")
+        return checked(challenge, { ...current, state: "examining" }, current);
+      break;
+    case "progress":
+      if (current.state === "examining") {
+        // The room reducer retains the existing question/turn objects when appending an answer.
+        const { turns, pending } = action;
+        const added = turns.length - current.turns.length;
+        if (added < 0 || added > 1 || current.turns.some((turn, index) => turn !== turns[index]) ||
+            (added && turns.at(-1)?.question !== current.pendingQuestion) ||
+            (!added && current.pendingQuestion && pending !== current.pendingQuestion)) return current;
+        return checked(challenge, { ...current, turns, pendingQuestion: pending }, current);
       }
       break;
-    case "pause":
-      if (state.phase === "sprinting" && state.deadline !== null) {
-        return { ...state, remainingMs: timeLeft(state, action.now), deadline: null };
-      }
+    case "complete":
+      if (current.state === "examining" && action.response.sessionId === current.id &&
+          action.response.challengeId === current.challengeId)
+        return checked(challenge, { ...current, state: "completed", verdict: action.response.verdict }, current);
       break;
-    case "review":
-      if (state.phase === "sprinting" && !draftError(state.draft)) {
-        return { ...state, phase: "submitting" };
-      }
-      break;
-    case "edit":
-      if (state.phase === "submitting" || state.phase === "war_room") {
-        return { ...state, phase: "sprinting" };
-      }
-      break;
-    case "confirm":
-      if (state.phase === "submitting") {
-        return { ...state, phase: "war_room", remainingMs: timeLeft(state, action.now), deadline: null };
-      }
-      break;
-    case "verdict":
-      if (state.phase === "war_room") {
-        return { ...state, phase: "verdict", response: action.response, turns: action.turns };
-      }
-      break;
-    case "fail":
-      return { ...state, phase: "error", recoverTo: state.phase, message: action.message };
   }
-  return state;
+  return current;
 }
