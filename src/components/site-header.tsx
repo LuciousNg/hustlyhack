@@ -1,21 +1,58 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const NAV_ITEMS = [
+  { href: "/", label: "Home" },
+  { href: "/arena", label: "Arena" },
+] as const;
 
 export function SiteHeader() {
+  const pathname = usePathname() ?? "";
+  const isArena = pathname === "/arena" || pathname.startsWith("/arena/");
+
   return (
-    <header className="border-b border-slate-200">
-      <div className="mx-auto flex max-w-5xl flex-col gap-3 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-        <Link href="/" className="w-fit py-2 font-semibold">
+    <div className="relative z-40 w-full">
+      <header className="mx-auto flex w-full max-w-[82rem] flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-2 sm:px-8 lg:px-16">
+        <Link
+          href="/"
+          className="arena-nav-link arena-brand inline-flex min-h-11 items-center gap-2 rounded-md text-xs font-bold tracking-tight sm:gap-3 sm:text-base"
+        >
+          <svg aria-hidden="true" viewBox="0 0 32 32" className="arena-brand-mark size-6 sm:size-8" fill="currentColor">
+            <path d="M2 24 14 3h7L9 24zm10 4L24 7l6 10-3.5 6-2.5-4-5 9z" />
+          </svg>
           HUSTLY SHADOW-ARENA
         </Link>
-        <nav aria-label="Main navigation" className="flex gap-2">
-          <Link href="/" className="rounded px-4 py-3 hover:bg-slate-100">
-            Home
-          </Link>
-          <Link href="/arena" className="rounded px-4 py-3 hover:bg-slate-100">
-            Arena
-          </Link>
+        <nav aria-label="Main navigation" className="arena-nav" data-active={isArena ? "arena" : "home"}>
+          <span
+            aria-hidden="true"
+            className="arena-lens-thumb"
+            data-refract="1"
+            data-refract-bezel="9"
+            data-refract-bezel-depth="0.065"
+            data-refract-aberration="0.18"
+            data-refract-blur="2"
+          />
+          {NAV_ITEMS.map((item) => {
+            const isActive = pathname === item.href || (item.href === "/arena" && pathname.startsWith("/arena/"));
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? (pathname === item.href ? "page" : "location") : undefined}
+                className={`arena-nav-link inline-flex min-h-11 items-center rounded-sm px-2 py-2 text-sm font-medium sm:px-4 ${
+                  isActive
+                    ? "text-[var(--arena-text-primary)]"
+                    : "text-[var(--arena-text-secondary)] hover:text-[var(--arena-text-primary)]"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }

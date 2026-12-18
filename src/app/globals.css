@@ -1,17 +1,1069 @@
-@import "tailwindcss";
+/* Design system: Shadow-Arena (docs/design-system.md) with Apple Liquid Glass functional chrome */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 
-/* Minimal scaffold defaults. The product design system is deferred to P1B. */
-body {
-  margin: 0;
-  background: #ffffff;
-  color: #0f172a;
-  font-family: Arial, Helvetica, sans-serif;
-  line-height: 1.5;
+@import "tailwindcss";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover { @slot; }
+  }
 }
 
-:focus-visible {
-  outline: 3px solid #1d4ed8;
-  outline-offset: 4px;
+:root {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(202 226 255 / 0.36) transparent;
+  --arena-on-accent: #ffffff;
+  --arena-action: #2563eb;
+  --arena-action-hover: #1d4ed8;
+  --arena-bg-canvas: #07111f;
+  --arena-bg-surface: #0f172a;
+  --arena-bg-subtle: #111827;
+
+  /* Liquid Glass tokens (dark smoked glass with edge-only rim refraction) */
+  --arena-glass-edge: rgb(202 226 255 / 22%);
+  --arena-smoke: linear-gradient(145deg, rgb(27 44 67 / 80%), rgb(9 17 32 / 88%));
+  --lg-glass: rgb(18 30 48 / 0.74);
+  --lg-glass-refract: rgb(15 26 42 / 0.56);
+  --lg-glass-thick: rgb(15 23 42 / 0.94);
+  --lg-glass-clear: rgb(255 255 255 / 0.06);
+  --lg-glass-edge: rgb(202 226 255 / 0.22);
+  --lg-blur: saturate(175%) blur(20px);
+  --lg-rim-1: rgb(238 250 255 / 0.54);
+  --lg-rim-2: rgb(127 193 255 / 0.06);
+  --lg-rim-3: rgb(182 231 255 / 0.36);
+  --lg-rim-inset: rgb(255 255 255 / 0.26);
+  --lg-rim-inset-2: rgb(175 211 255 / 0.12);
+  --lg-shadow: 0 16px 38px rgb(0 3 9 / 0.56), 0 2px 6px rgb(0 3 9 / 0.34);
+
+  /* Text hierarchy */
+  --arena-text-primary: #f8fafc;
+  --arena-text-secondary: #cbd5e1;
+  --arena-text-muted: #94a3b8;
+
+  /* Borders & top-edge specular lip */
+  --arena-border-subtle: #26344c;
+  --arena-border-strong: #687f99;
+  --arena-card-lip: inset 0 1px 0 rgb(241 245 250 / 0.08);
+
+  /* Interactive accents */
+  --arena-accent-primary: #92bcff;
+  --arena-accent-primary-hover: #b8d4ff;
+  --arena-accent-primary-soft: #203858;
+  --arena-focus-ring: #aad4ff;
+
+  /* Status tokens (always pair with icon or text label) */
+  --arena-status-info-fg: #b3d2ff;
+  --arena-status-info-bg: #1a3554;
+  --arena-status-info-border: #456994;
+
+  --arena-status-success-fg: #94dcb6;
+  --arena-status-success-bg: #14372e;
+  --arena-status-success-border: #376c58;
+
+  --arena-status-warning-fg: #f1ca86;
+  --arena-status-warning-bg: #392d1b;
+  --arena-status-warning-border: #795d35;
+
+  --arena-status-error-fg: #ffb1b6;
+  --arena-status-error-bg: #42242e;
+  --arena-status-error-border: #8d4959;
+
+  /* Three AI War Room judge persona accents */
+  --arena-judge-investor-fg: #ff9414;
+  --arena-judge-investor-bg: #372b1f;
+  --arena-judge-investor-border: #785b3b;
+
+  --arena-judge-skeptic-fg: #ff5274;
+  --arena-judge-skeptic-bg: #39232f;
+  --arena-judge-skeptic-border: #774455;
+
+  --arena-judge-tech-fg: #00d887;
+  --arena-judge-tech-bg: #153431;
+  --arena-judge-tech-border: #35685f;
+
+  /* Typography */
+  --arena-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --arena-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* Radii */
+  --arena-radius-sm: 0.375rem;
+  --arena-radius-md: 0.5rem;
+  --arena-radius-lg: 0.75rem;
+  --arena-radius-full: 9999px;
+
+  /* Elevation */
+  --arena-shadow-sm: 0 1px 2px 0 rgb(0 3 9 / 0.22);
+  --arena-shadow-md: 0 4px 12px -2px rgb(0 3 9 / 0.32), 0 2px 4px -2px rgb(0 3 9 / 0.16);
+  --arena-shadow-lg: 0 16px 32px -8px rgb(0 3 9 / 0.42), 0 4px 12px -4px rgb(0 3 9 / 0.22);
+
+  /* Motion (emil-design-eng custom easing curves) */
+  --arena-ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
+  --arena-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --arena-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --arena-duration-fast: 160ms;
+  --arena-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  html {
+    background-color: var(--arena-bg-canvas);
+    background-image: linear-gradient(
+      178deg,
+      rgb(234 243 245 / 0.74) 0%,
+      rgb(184 218 228 / 0.58) 12%,
+      rgb(120 176 190 / 0.52) 28%,
+      rgb(36 74 115 / 0.84) 52%,
+      rgb(11 27 49 / 0.96) 76%,
+      #07111f 100%
+    );
+    background-attachment: fixed;
+  }
+
+  body {
+    margin: 0;
+    position: relative;
+    container-type: inline-size;
+    background-color: transparent;
+    color: var(--arena-text-primary);
+    font-family: var(--arena-font-sans);
+    line-height: 1.6;
+    caret-color: var(--arena-accent-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--arena-accent-primary-soft);
+    color: var(--arena-text-primary);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--arena-focus-ring);
+    outline-offset: 3px;
+  }
+}
+
+h1, h2 {
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-keyboard]) {
+    scroll-behavior: smooth;
+  }
+}
+
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Ocean Solitude animated backdrop: moonlit sea fog (#EAF3F5 / #78B0BE) descending into Prussian depth (#244A73 / #07111F). */
+.arena-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+  transform: translateZ(0);
+  background: linear-gradient(
+    178deg,
+    rgb(234 243 245 / 0.74) 0%,
+    rgb(184 218 228 / 0.58) 12%,
+    rgb(120 176 190 / 0.52) 28%,
+    rgb(36 74 115 / 0.84) 52%,
+    rgb(11 27 49 / 0.96) 76%,
+    #07111f 100%
+  );
+}
+
+.arena-mist {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.arena-mist-a {
+  top: -14vh;
+  left: -12vw;
+  width: 68vw;
+  height: 56vh;
+  background: radial-gradient(
+    closest-side,
+    #eaf3f5 0%,
+    rgb(234 243 245 / 0.88) 46%,
+    rgb(120 176 190 / 0.36) 76%,
+    transparent 100%
+  );
+  filter: blur(34px);
+}
+
+.arena-mist-b {
+  top: -16vh;
+  right: -10vw;
+  width: 72vw;
+  height: 58vh;
+  background: radial-gradient(
+    closest-side,
+    #eaf3f5 0%,
+    rgb(234 243 245 / 0.84) 44%,
+    rgb(120 176 190 / 0.42) 74%,
+    transparent 100%
+  );
+  filter: blur(36px);
+}
+
+.arena-mist-c {
+  top: 14vh;
+  left: 16vw;
+  width: 76vw;
+  height: 56vh;
+  background: radial-gradient(
+    closest-side,
+    rgb(7 17 31 / 0.84) 0%,
+    rgb(36 74 115 / 0.78) 48%,
+    rgb(120 176 190 / 0.24) 76%,
+    transparent 100%
+  );
+  filter: blur(42px);
+}
+
+.arena-mist-d {
+  top: 8vh;
+  right: 8vw;
+  width: 66vw;
+  height: 52vh;
+  background: radial-gradient(
+    closest-side,
+    rgb(120 176 190 / 0.74) 0%,
+    rgb(36 74 115 / 0.56) 54%,
+    transparent 100%
+  );
+  filter: blur(38px);
+}
+
+.arena-cursor-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38rem;
+  height: 38rem;
+  margin: -19rem 0 0 -19rem;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 255 255 / 0.26) 0%,
+    rgb(234 243 245 / 0.16) 30%,
+    rgb(120 176 190 / 0.08) 60%,
+    transparent 100%
+  );
+  filter: blur(28px);
+  transition: opacity 320ms var(--arena-ease-out);
+}
+
+.arena-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+@keyframes ocean-morph-a {
+  0% { transform: translate3d(-6vw, -4vh, 0) scale(0.86, 1.18) rotate(-6deg); opacity: 0.86; }
+  50% { transform: translate3d(16vw, 12vh, 0) scale(1.26, 0.84) rotate(7deg); opacity: 1; }
+  100% { transform: translate3d(6vw, 18vh, 0) scale(0.96, 1.24) rotate(2deg); opacity: 0.82; }
+}
+
+@keyframes ocean-morph-b {
+  0% { transform: translate3d(6vw, -6vh, 0) scale(0.88, 0.84) rotate(6deg); opacity: 0.84; }
+  50% { transform: translate3d(-18vw, 14vh, 0) scale(1.20, 1.26) rotate(-8deg); opacity: 1; }
+  100% { transform: translate3d(-8vw, 4vh, 0) scale(1.12, 0.86) rotate(-2deg); opacity: 0.80; }
+}
+
+@keyframes ocean-morph-c {
+  0% { transform: translate3d(14vw, 10vh, 0) scale(0.90, 1.20) rotate(-7deg); opacity: 0.72; }
+  50% { transform: translate3d(-16vw, -12vh, 0) scale(1.22, 0.88) rotate(8deg); opacity: 0.96; }
+  100% { transform: translate3d(-4vw, 4vh, 0) scale(1.04, 1.14) rotate(1deg); opacity: 0.76; }
+}
+
+@keyframes ocean-morph-d {
+  0% { transform: translate3d(-12vw, 8vh, 0) scale(1.24, 0.82) rotate(5deg); opacity: 0.68; }
+  50% { transform: translate3d(12vw, -10vh, 0) scale(0.86, 1.26) rotate(-6deg); opacity: 0.94; }
+  100% { transform: translate3d(-2vw, -2vh, 0) scale(1.08, 0.94) rotate(2deg); opacity: 0.74; }
+}
+
+@keyframes ocean-optics-pulse {
+  0% { transform: translate3d(-4%, 2%, 0) scale(0.96); opacity: 0.72; }
+  100% { transform: translate3d(5%, -4%, 0) scale(1.08); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arena-mist-a { animation: ocean-morph-a 7.5s ease-in-out infinite alternate; }
+  .arena-mist-b { animation: ocean-morph-b 9.5s ease-in-out infinite alternate; }
+  .arena-mist-c { animation: ocean-morph-c 8.5s ease-in-out infinite alternate; }
+  .arena-mist-d { animation: ocean-morph-d 11.5s ease-in-out infinite alternate; }
+  .arena-optics::before { animation: ocean-optics-pulse 9s ease-in-out infinite alternate; }
+}
+
+/* Unified liquidGL smoked glass for cards across Arena catalog, detail, sprint & verdict. */
+.arena-surface-card {
+  position: relative;
+  transform: translateZ(0);
+  background:
+    radial-gradient(24rem circle at 0 0, rgb(170 218 255 / 0.08), transparent),
+    linear-gradient(150deg, rgb(22 36 58 / 0.74), rgb(9 16 30 / 0.82));
+  border-color: rgb(202 226 255 / 0.12);
+  -webkit-backdrop-filter: saturate(185%) blur(14px);
+  backdrop-filter: saturate(185%) blur(14px);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.22),
+    inset 0 -1px 1px rgb(175 211 255 / 0.10),
+    0 18px 42px -12px rgb(0 2 8 / 0.62),
+    0 4px 12px -2px rgb(0 2 8 / 0.34);
+}
+
+.arena-surface-card.is-refracting {
+  background:
+    radial-gradient(24rem circle at 0 0, rgb(170 218 255 / 0.08), transparent),
+    linear-gradient(150deg, rgb(19 32 52 / 0.62), rgb(8 14 27 / 0.72));
+}
+
+/* Functional layer: deep smoked Liquid Glass with edge-only bevel & corner catchlight (no horizontal top wash). */
+.arena-glass,
+.arena-glass-clear {
+  position: relative;
+  isolation: isolate;
+  transform: translateZ(0);
+  border-radius: 1.25rem;
+  box-shadow:
+    inset 0 1px 1px var(--lg-rim-inset),
+    inset 0 -1px 1px var(--lg-rim-inset-2),
+    var(--lg-shadow);
+}
+
+.arena-glass {
+  background:
+    radial-gradient(24rem circle at 0 0, rgb(170 218 255 / 0.09), transparent),
+    linear-gradient(145deg, rgb(27 44 67 / 0.78), rgb(9 17 32 / 0.86));
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+
+.arena-glass-clear {
+  background: var(--lg-glass-clear);
+  -webkit-backdrop-filter: saturate(165%) blur(14px);
+  backdrop-filter: saturate(165%) blur(14px);
+}
+
+/* Uneven 1px directional bevel rim: brightest upper-left, faint middle, catching light lower-right. */
+.arena-glass::before,
+.arena-glass-clear::before,
+.arena-surface-card::before,
+.arena-lens-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--lg-rim-1) 0%, var(--lg-rim-2) 42%, rgb(87 123 184 / 0.10) 72%, var(--lg-rim-3) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* Lower fill opacity slightly when live SVG displacement refraction is running at the rim. */
+.arena-glass.is-refracting {
+  background-color: var(--lg-glass-refract);
+  background-image:
+    radial-gradient(24rem circle at 0 0, rgb(170 218 255 / 0.08), transparent),
+    linear-gradient(145deg, rgb(22 36 56 / 0.62), rgb(8 14 27 / 0.72));
+}
+
+.arena-glass.arena-glass-text.is-refracting {
+  background-image:
+    radial-gradient(24rem circle at 0 0, rgb(170 218 255 / 0.08), transparent),
+    linear-gradient(145deg, rgb(25 40 62 / 0.70), rgb(9 16 30 / 0.78));
+}
+
+/* Replace static 1px rim with computed 3D SDF Fresnel + Blinn-Phong specular bezel when active. */
+.arena-glass.is-refracting::before,
+.arena-glass-clear.is-refracting::before,
+.arena-surface-card.is-refracting::before,
+.arena-lens-thumb.is-refracting::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 0;
+  pointer-events: none;
+  -webkit-mask: none;
+  mask: none;
+  background: var(--lg-specular-map) center / 100% 100% no-repeat;
+}
+
+/* Mirror-mode helper layers (Safari / Firefox when data-refract-source is supplied). */
+.lg-refract-mirror,
+.lg-refract-tint {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.lg-refract-bend {
+  position: absolute;
+  inset: 0;
+}
+
+.lg-refract-tint {
+  background-color: var(--lg-glass-refract);
+}
+
+.arena-glass-clear > .lg-refract-tint {
+  background-color: rgb(255 255 255 / 0.10);
+}
+
+.arena-glass-text > .lg-refract-tint {
+  background-color: var(--lg-glass);
+}
+
+/* Top brand ink tuned for the bright #EAF3F5 Ocean Solitude horizon. */
+.arena-brand {
+  color: #07111f;
+}
+
+.arena-brand-mark {
+  color: #244a73;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arena-brand:hover {
+    color: #244a73;
+  }
+}
+
+/* Opaque fallback when backdrop-filter is unsupported. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .arena-preview,
+  .arena-surface-card,
+  .arena-glass,
+  .arena-glass-clear,
+  .arena-lens-thumb,
+  .arena-secondary,
+  :is(.astryx-text-area, .astryx-text-input, .astryx-selector[data-variant="input"]) {
+    background: var(--lg-glass-thick);
+  }
+  .arena-cta,
+  .arena-primary {
+    background: var(--arena-action);
+  }
+}
+
+@media (min-width: 48rem) and (min-height: 36rem) {
+  .arena-actions { position: sticky; top: 1rem; z-index: 20; }
+  html:has(.arena-actions) { scroll-padding-top: 7rem; }
+}
+
+/* Segmented glass capsules: top nav and Home judge selector. */
+.arena-nav,
+.arena-lens {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--arena-glass-edge);
+  border-radius: 9999px;
+  padding: 4px;
+  background: rgb(6 13 25 / 0.62);
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.28);
+}
+
+.arena-nav {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  text-align: center;
+}
+
+.arena-nav a {
+  position: relative;
+  z-index: 2;
+  justify-content: center;
+  border-radius: inherit;
+}
+
+.arena-lens-thumb {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  z-index: 0;
+  width: calc((100% - 8px) / 2);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(155deg, rgb(28 46 74 / 0.74), rgb(10 17 31 / 0.82) 82%);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  backdrop-filter: saturate(180%) blur(12px);
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.34),
+    inset 0 -0.5px 0 rgb(186 220 255 / 0.20),
+    0 3px 12px rgb(0 2 8 / 0.38);
+}
+
+.arena-lens-thumb.is-refracting {
+  background: linear-gradient(155deg, rgb(22 39 64 / 0.54), rgb(9 15 28 / 0.64) 82%);
+}
+
+.arena-nav[data-active="arena"] .arena-lens-thumb {
+  transform: translateX(100%);
+}
+
+.arena-lens .arena-lens-thumb {
+  width: calc((100% - 8px) / 3);
+  background: linear-gradient(155deg, rgb(22 37 60 / 0.70), rgb(9 16 29 / 0.78) 82%);
+}
+
+.arena-lens .arena-lens-thumb.is-refracting {
+  background: linear-gradient(155deg, rgb(20 35 58 / 0.50), rgb(8 14 27 / 0.60) 82%);
+}
+
+.arena-lens[data-judge="skeptic"] .arena-lens-thumb { transform: translateX(100%); }
+.arena-lens[data-judge="technical"] .arena-lens-thumb { transform: translateX(200%); }
+
+.arena-lens [role="tab"] {
+  position: relative;
+  z-index: 2;
+  min-height: 44px;
+  min-width: 0;
+  flex: 1 1 0;
+  padding-inline: 2px;
+  border-radius: 9999px;
+}
+
+.arena-lens [role="tab"] span { white-space: normal; text-wrap: balance; line-height: 1.25; }
+.arena-lens [role="tab"]:not([aria-selected="true"]) { color: var(--arena-text-secondary); }
+.arena-lens .astryx-tab-indicator {
+  background: currentColor;
+  height: 2.5px;
+  inset-inline: 34%;
+  bottom: 2px;
+}
+.arena-lens [role="tab"]:focus-visible { outline-offset: -3px; }
+.arena-lens [aria-selected="true"] { color: var(--judge); }
+[data-judge="investor"] { --judge: var(--arena-judge-investor-fg); }
+[data-judge="skeptic"] { --judge: var(--arena-judge-skeptic-fg); }
+[data-judge="technical"] { --judge: var(--arena-judge-tech-fg); }
+
+.arena-cta {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 3.25rem;
+  padding: .75rem 1.75rem;
+  font-weight: 600;
+  border-radius: 9999px;
+}
+
+.arena-cta,
+.arena-primary,
+.arena-secondary,
+.arena-destructive,
+.arena-liquid-btn {
+  position: relative;
+  isolation: isolate;
+}
+
+.arena-cta,
+.arena-primary {
+  background-color: rgb(32 88 220 / 0.52);
+  background-image: linear-gradient(160deg, rgb(255 255 255 / 0.08), transparent 65%);
+  color: var(--arena-on-accent);
+  border: 1px solid rgb(176 214 255 / 0.24);
+  -webkit-backdrop-filter: saturate(175%) blur(10px);
+  backdrop-filter: saturate(175%) blur(10px);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.24),
+    0 8px 22px -8px rgb(0 3 9 / 0.56),
+    0 1px 3px rgb(0 3 9 / 0.32);
+}
+
+.arena-secondary {
+  background-color: rgb(16 28 46 / 0.52);
+  background-image: linear-gradient(155deg, rgb(255 255 255 / 0.05), transparent 65%);
+  color: var(--arena-text-primary);
+  border: 1px solid rgb(202 226 255 / 0.16);
+  -webkit-backdrop-filter: saturate(175%) blur(12px);
+  backdrop-filter: saturate(175%) blur(12px);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.14),
+    0 6px 18px -6px rgb(0 3 9 / 0.48);
+}
+
+.arena-destructive {
+  background-color: rgb(176 38 68 / 0.52);
+  background-image: linear-gradient(160deg, rgb(255 255 255 / 0.07), transparent 65%);
+  color: var(--arena-on-accent);
+  border: 1px solid rgb(255 182 190 / 0.24);
+  -webkit-backdrop-filter: saturate(175%) blur(10px);
+  backdrop-filter: saturate(175%) blur(10px);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.20),
+    0 8px 22px -8px rgb(0 3 9 / 0.52);
+}
+
+:is(.arena-cta, .arena-primary).is-refracting {
+  background-color: rgb(32 88 220 / 0.40);
+  border-color: rgb(176 214 255 / 0.16);
+}
+
+.arena-secondary.is-refracting {
+  background-color: rgb(15 26 44 / 0.40);
+  border-color: rgb(202 226 255 / 0.12);
+}
+
+.arena-destructive.is-refracting {
+  background-color: rgb(176 38 68 / 0.42);
+  border-color: rgb(255 182 190 / 0.16);
+}
+
+:is(.arena-cta, .arena-primary, .arena-secondary, .arena-destructive).is-refracting::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.86;
+  background: var(--lg-specular-map) center / 100% 100% no-repeat;
+}
+
+:is(.arena-cta, .arena-primary, .arena-secondary, .arena-destructive):is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.52;
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.arena-cta, .arena-primary):not(:disabled, [aria-disabled="true"]):hover {
+    background-color: rgb(42 104 238 / 0.58);
+    border-color: rgb(186 222 255 / 0.32);
+  }
+  .arena-secondary:not(:disabled, [aria-disabled="true"]):hover {
+    background-color: rgb(24 40 66 / 0.60);
+    border-color: rgb(202 226 255 / 0.26);
+  }
+  .arena-ghost:not(:disabled, [aria-disabled="true"]):hover {
+    background-color: rgb(28 45 72 / 0.52);
+  }
+}
+
+.arena-hero {
+  margin-inline: calc(50% - 50cqw);
+  padding-inline: calc(50cqw - 50%);
+  display: grid;
+  align-items: center;
+  gap: 3rem;
+  padding-block: 3rem 5rem;
+  min-height: calc(100svh - 5rem);
+  isolation: isolate;
+}
+
+@media (min-width: 64rem) {
+  .arena-hero {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(2rem, 5vw, 5rem);
+  }
+}
+
+/* Soft coastal mist aura behind focal Home & War Room glass panes. */
+.arena-optics {
+  position: relative;
+  min-width: 0;
+}
+
+.arena-optics::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: -18% -10% -22%;
+  background:
+    radial-gradient(36rem 26rem at 76% 24%, rgb(234 243 245 / 0.28), transparent 68%),
+    radial-gradient(38rem 28rem at 26% 74%, rgb(120 176 190 / 0.30), transparent 70%);
+  filter: blur(26px);
+}
+
+/* Tight legibility shadow on unboxed page text across all routes and scroll sections (excluding badges/buttons/glass cards). */
+#main-content :is(h1, h2, h3, p, dt, dd, summary, a.arena-nav-link),
+#main-content > :is(section, article) > nav,
+#workflow li > span {
+  text-shadow: 0 1px 2px rgb(4 10 20 / 0.38);
+}
+
+#main-content :is(.arena-surface-card, .arena-glass, .arena-glass-clear, .arena-preview, .astryx-badge, button, .arena-cta, .arena-primary, .arena-secondary, .arena-destructive),
+#main-content :is(.arena-surface-card, .arena-glass, .arena-glass-clear, .arena-preview, .astryx-badge, button, .arena-cta, .arena-primary, .arena-secondary, .arena-destructive) * {
+  text-shadow: none;
+}
+
+#main-content > :is(section, article) > header > p,
+#main-content > :is(section, article) > header > div > p,
+.arena-hero > header > p,
+#workflow :is(p, dd) {
+  color: #f1f5f9;
+}
+
+.arena-preview {
+  position: relative;
+  isolation: isolate;
+  transform: translateZ(0);
+  padding: clamp(1rem, 2.4vw, 2rem);
+  border-radius: 1.5rem;
+  border: 1px solid rgb(202 226 255 / 0.12);
+  background: radial-gradient(26rem circle at 0 0, rgb(170 218 255 / 10%), transparent),
+              linear-gradient(145deg, rgb(27 44 67 / 80%), rgb(9 17 32 / 88%));
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 35%), inset 0 -1px 1px rgb(175 211 255 / 16%), 0 26px 64px -20px rgb(0 0 0 / 70%);
+}
+
+.arena-preview.is-refracting {
+  background: radial-gradient(26rem circle at 0 0, rgb(170 218 255 / 10%), transparent),
+              linear-gradient(145deg, rgb(22 37 59 / 0.66), rgb(8 15 29 / 0.76));
+}
+
+.arena-preview.is-refracting::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--lg-specular-map) center / 100% 100% no-repeat;
+}
+
+.arena-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.arena-sheen i {
+  position: absolute;
+  width: 26rem;
+  height: 26rem;
+  margin: -13rem;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(circle, rgb(177 222 255 / 13%), transparent 70%);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  :root:not([data-keyboard]) .arena-preview:hover .arena-sheen i { opacity: 1; }
+  .arena-sheen i { transition: opacity 280ms var(--arena-ease-out); }
+}
+
+.arena-preview::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgb(234 243 245 / 0.42), rgb(120 176 190 / 0.14) 45%, rgb(36 74 115 / 0.26) 100%);
+  padding: 1.5px;
+  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  mask-composite: exclude;
+  opacity: .75;
+}
+
+.arena-preview mark {
+  color: #deeeff;
+  background: rgb(64 139 241 / 0.32);
+  box-decoration-break: clone;
+  padding: .08em .2em;
+  border-radius: .25rem;
+}
+
+.arena-example {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.arena-example[aria-hidden="true"] { visibility: hidden; opacity: 0; }
+.arena-example strong {
+  background: var(--arena-bg-canvas);
+  padding: .15rem .35rem;
+  border-radius: .35rem;
+  box-decoration-break: clone;
+}
+#workflow,
+.arena-catalog-item {
+  contain: layout style;
+}
+
+#workflow:target { border-color: var(--arena-accent-primary); }
+#workflow dt { color: var(--arena-accent-primary); font-weight: 600; }
+#workflow dd { margin-top: .25rem; color: var(--arena-text-secondary); }
+
+@media (max-width: 63.99rem) {
+  .arena-hero { gap: 2rem; grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Keep the speaker, question and response in one view on wide screens. */
+.arena-room {
+  isolation: isolate;
+  margin-inline: calc(50% - 50cqw);
+  padding-inline: calc(50cqw - 50%);
+}
+
+.arena-progress [aria-current] { background: var(--judge); }
+
+.arena-judges {
+  padding: 4px;
+}
+
+.arena-judges-list {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arena-judges .arena-judges-thumb {
+  width: calc((100% - 8px) / 3);
+  border-radius: 1rem;
+  background: linear-gradient(155deg, rgb(22 37 60 / 0.72), rgb(9 16 29 / 0.80) 82%);
+}
+
+.arena-judges .arena-judges-thumb.is-refracting {
+  background: linear-gradient(155deg, rgb(20 35 58 / 0.52), rgb(8 14 27 / 0.62) 82%);
+}
+
+.arena-judges[data-judge-active="investor"] .arena-judges-thumb { transform: translateX(0); }
+.arena-judges[data-judge-active="skeptic"] .arena-judges-thumb { transform: translateX(100%); }
+.arena-judges[data-judge-active="technical"] .arena-judges-thumb { transform: translateX(200%); }
+
+.arena-judges li {
+  position: relative;
+  display: flex;
+  gap: .8rem;
+  align-items: center;
+  border-radius: 1rem;
+  padding: 1rem;
+  color: var(--arena-text-secondary);
+  transition: color 220ms var(--arena-ease-out);
+}
+
+.arena-judges svg {
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: .55rem;
+  border-radius: 50%;
+  color: var(--judge);
+  background: color-mix(in srgb, var(--judge) 12%, var(--arena-bg-canvas));
+  border: 1px solid color-mix(in srgb, var(--judge) 38%, transparent);
+}
+
+.arena-judges [aria-current] {
+  color: var(--judge);
+}
+
+.arena-judges [aria-current]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 34%;
+  bottom: 4px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+.arena-judges h2 { color: inherit; }
+.arena-judges [aria-current] h2 { font-weight: 700; }
+.arena-judges strong {
+  margin-left: auto;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.arena-room .arena-optics {
+  border-radius: 1.5rem;
+}
+
+.arena-turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 3vw, 3rem);
+  min-height: 25rem;
+}
+
+.arena-turn h2 {
+  margin-block: 1.25rem;
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  line-height: 1.3;
+  letter-spacing: -.025em;
+}
+
+.arena-question figure {
+  border-left: 3px solid var(--judge);
+  border-radius: 0 .875rem .875rem 0;
+  background: rgb(7 12 22 / 0.86);
+}
+
+.arena-question blockquote { margin-top: .5rem; line-height: 1.55; }
+.arena-question button { color: var(--judge); text-underline-offset: .28em; }
+
+.arena-turn form {
+  min-width: 0;
+  padding-left: clamp(1.5rem, 3vw, 3rem);
+  border-left: 0.5px solid rgb(255 255 255 / 0.12);
+}
+
+.arena-reference {
+  display: grid;
+  gap: .5rem;
+}
+
+.arena-reference summary {
+  width: fit-content;
+  min-height: 2.75rem;
+  cursor: pointer;
+  padding-block: .6rem;
+  font-weight: 500;
+}
+
+.arena-reference summary::marker { color: var(--arena-accent-primary); }
+.arena-reference details > p {
+  background: var(--arena-bg-surface);
+  padding: 1rem;
+  border-radius: 1rem;
+}
+
+@media (max-width: 74rem) {
+  .arena-judges li { flex-wrap: wrap; gap: .5rem; }
+}
+
+@media (max-width: 63.99rem) {
+  .arena-turn {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 40rem;
+  }
+  .arena-turn form {
+    padding: 1.25rem 0 0;
+    border-left: 0;
+    border-top: 0.5px solid rgb(255 255 255 / 0.12);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .arena-judges { padding: .25rem; }
+  .arena-judges li {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    text-align: center;
+    padding: .75rem .125rem .9rem;
+    font-size: .8125rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .arena-judges strong { margin: auto 0 0; font-size: .75rem; }
+  .arena-judges svg { width: 2rem; height: 2rem; padding: .375rem; }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  html {
+    background-image: none;
+  }
+  .arena-preview,
+  .arena-surface-card,
+  .arena-glass,
+  .arena-glass-clear,
+  .arena-nav,
+  .arena-lens,
+  .arena-lens-thumb,
+  .arena-secondary,
+  :is(.astryx-text-area, .astryx-text-input, .astryx-selector[data-variant="input"]) {
+    background: var(--lg-glass-thick);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .arena-cta,
+  .arena-primary {
+    background: var(--arena-action);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .arena-preview::before,
+  .arena-preview.is-refracting::after,
+  .arena-surface-card::before,
+  .arena-glass.is-refracting::before,
+  .arena-glass-clear.is-refracting::before,
+  .arena-lens-thumb.is-refracting::before,
+  :is(.arena-cta, .arena-primary, .arena-secondary, .arena-destructive).is-refracting::after,
+  .arena-optics::before,
+  .arena-backdrop,
+  .arena-cursor-glow,
+  .arena-sheen {
+    display: none;
+  }
+  .arena-lens-thumb {
+    background: var(--arena-bg-subtle);
+  }
+  .arena-nav [aria-current],
+  .arena-lens [aria-selected="true"] {
+    text-decoration: underline;
+  }
+  .arena-brand {
+    color: var(--arena-text-primary);
+  }
+  .arena-brand-mark {
+    color: var(--arena-accent-primary);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-keyboard]) .arena-lens-thumb {
+    will-change: transform;
+    transition: transform 340ms var(--arena-ease-drawer);
+  }
+  :root:not([data-keyboard]) :is(.arena-nav a, .arena-lens [role="tab"]) {
+    transition: color 220ms ease;
+  }
+  :root:not([data-keyboard]) .arena-example {
+    transition:
+      opacity 240ms var(--arena-ease-out),
+      transform 240ms var(--arena-ease-out),
+      visibility 240ms;
+  }
+  :root:not([data-keyboard]) .arena-example[aria-hidden="true"] {
+    transform: translate3d(0, 6px, 0) scale(0.99);
+    pointer-events: none;
+  }
+  :root:not([data-keyboard]) .arena-example[aria-hidden="false"] {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 }
 
 .skip-link {
@@ -21,10 +1073,190 @@ body {
   z-index: 50;
   transform: translateY(-200%);
   padding: 0.75rem 1rem;
-  background: #ffffff;
-  color: #0f172a;
+  border-radius: var(--arena-radius-md);
+  border: 1px solid var(--arena-border-strong);
+  background-color: var(--arena-bg-surface);
+  color: var(--arena-text-primary);
+  font-weight: 500;
+  box-shadow: var(--arena-shadow-md);
 }
 
 .skip-link:focus {
   transform: translateY(0);
+}
+
+/* Leave native scrolling, selection and pinch zoom available. */
+:where(a, button, summary, [role="option"], [role="combobox"]) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input, textarea, select, [role="combobox"] {
+  font-size: max(1rem, 16px);
+}
+
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--arena-focus-ring);
+  outline-offset: 3px;
+}
+
+button:disabled, button[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.arena-filters :is([role="combobox"], [role="option"], [data-variant="input"]),
+dialog button[aria-label] {
+  min-height: 2.75rem;
+}
+
+dialog button[aria-label] {
+  min-width: 2.75rem;
+}
+
+[data-layer-anchored] {
+  transform-origin: var(--_astryx-layer-enter-origin, top center);
+}
+
+/* Match the attached Astryx validation row without hiding its live announcement. */
+.arena-field:not(:has(textarea[aria-invalid="true"])) {
+  padding-bottom: 2.25rem;
+}
+
+.arena-field [data-variant="attached"] {
+  min-height: 2.25rem;
+}
+
+/* Unified surface across Textarea, TextInput, and Selector matching War Room's navy surface. */
+:is(.astryx-text-area, .astryx-text-input) {
+  border-radius: 0.875rem;
+  background-color: var(--arena-bg-surface);
+  transition:
+    border-color 180ms var(--arena-ease-out),
+    background-color 180ms var(--arena-ease-out);
+}
+
+.astryx-selector[data-variant="input"] {
+  border-radius: 0.75rem;
+  background-color: rgb(8 16 32 / 0.54);
+  transition:
+    border-color 180ms var(--arena-ease-out),
+    background-color 180ms var(--arena-ease-out);
+}
+
+:is(.astryx-text-area, .astryx-text-input):not([data-status]) {
+  border-color: rgb(202 226 255 / 0.20);
+}
+
+.astryx-selector[data-variant="input"]:not([data-status]) {
+  border-color: rgb(202 226 255 / 0.16);
+}
+
+:is(.astryx-text-area, .astryx-text-input, .astryx-selector[data-variant="input"]):not([data-status], [data-disabled="true"]):focus-within {
+  border-color: rgb(146 188 255 / 0.52);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.astryx-text-area, .astryx-text-input, .astryx-selector[data-variant="input"]):not([data-status], [data-disabled="true"]):hover {
+    border-color: rgb(202 226 255 / 0.30);
+  }
+}
+
+.astryx-text-area {
+  overflow: hidden;
+}
+
+.astryx-text-area textarea {
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  padding: 1rem;
+  line-height: 1.55;
+}
+
+@keyframes arena-reveal {
+  from { opacity: 0; transform: translateY(0.5rem) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes arena-bar-enter {
+  from { opacity: 0; transform: scaleX(0.06); }
+  to { opacity: 1; transform: scaleX(1); }
+}
+
+.arena-score-bar {
+  transform-origin: left center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arena-reveal {
+    animation: arena-reveal 280ms var(--arena-ease-out) backwards;
+  }
+
+  .arena-catalog-item:nth-child(1) { animation-delay: 0ms; }
+  .arena-catalog-item:nth-child(2) { animation-delay: 55ms; }
+  .arena-catalog-item:nth-child(3) { animation-delay: 105ms; }
+  .arena-catalog-item:nth-child(4) { animation-delay: 145ms; }
+
+  .arena-choreo-lead {
+    animation: arena-reveal 460ms var(--arena-ease-out) backwards;
+  }
+
+  .arena-choreo-card {
+    animation: arena-reveal 520ms var(--arena-ease-out) 90ms backwards;
+  }
+
+  .arena-score-bar {
+    animation: arena-bar-enter 520ms var(--arena-ease-out) 140ms backwards;
+  }
+
+  .arena-card-hover {
+    transition-property: transform, border-color;
+    transition-duration: 240ms, 240ms;
+    transition-timing-function: var(--arena-ease-out), ease;
+  }
+
+  /* Astryx owns drawer positioning and its enter/exit transform. */
+  dialog[data-side] {
+    transition-property: transform, opacity;
+    transition-duration: 360ms;
+    transition-timing-function: var(--arena-ease-drawer);
+  }
+
+  .arena-press, button[data-astryx-pressable], .arena-nav-link {
+    transition-property: transform, opacity, background-color, border-color, color;
+    transition-duration: var(--arena-duration-fast);
+    transition-timing-function: var(--arena-ease-out);
+  }
+
+  :root:not([data-keyboard]) :is(.arena-press, button[data-astryx-pressable], .arena-nav-link):active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .arena-card-hover:hover {
+    transform: translateY(-2px);
+    border-color: rgb(202 226 255 / 0.32);
+  }
+}
+
+/* Keyboard actions have immediate feedback. */
+:root[data-keyboard] .arena-cursor-glow {
+  opacity: 0 !important;
+}
+
+:root[data-keyboard] :is(.arena-press, .arena-nav-link, .arena-nav a, .arena-lens [role="tab"], button, .arena-reveal, .arena-score-bar, dialog, .arena-lens-thumb, .arena-example) {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
