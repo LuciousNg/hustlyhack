@@ -23,16 +23,16 @@ Frontend đã tích hợp luồng chính qua API v1 (catalog, Solo Sprint, AI Wa
 Nét đứt biểu thị kết nối đang đề xuất từ phía Hustlyspace. Vercel là đích triển khai dự kiến.
 
 ```mermaid
-flowchart TB
+flowchart LR
   subgraph Visit["Điểm vào"]
-    User["Người dùng"]
+    User(["Người dùng"])
     Host["Hustlyspace"]
   end
 
   subgraph App["Shadow-Arena · Vercel dự kiến"]
     UI["Next.js Frontend"]
     subgraph Server["Backend · Node.js"]
-      API["API v1 & Bảo vệ"] --> Repo["Kho Challenge"]
+      API["API v1 & Bảo vệ"] --> Repo[("Kho Challenge")]
       API -->|"Qua bảo vệ"| Core["War Room & Chấm điểm"]
       Core --> Repo
       Core --> Adapter["AI Provider Adapter"]
@@ -42,7 +42,7 @@ flowchart TB
   end
 
   subgraph Services["Dịch vụ bên ngoài"]
-    Redis["Upstash Redis"]
+    Redis[("Upstash Redis")]
     Gemini["Google Gemini API"]
   end
 
@@ -61,29 +61,29 @@ flowchart TB
 Sơ đồ mô tả cấu hình live Gemini đã kiểm thử. Hai chế độ suy luận dùng chung `gemini-3.5-flash-lite` trong cấu hình này.
 
 ```mermaid
-flowchart TB
-  Input["Hồ sơ phiên (Đề bài + Rubric + Bài nộp + Transcript)"]
-  War["War Room Engine · 4 lượt"]
-  Eval["Evaluation Engine · Tổng kết"]
-  Adapter["AI Provider Adapter"]
-  Gemini["Google Gemini API"]
-  Validate["Xác thực JSON & Dẫn chứng UTF-16"]
-  Answer["Người dùng trả lời"]
-  Total["Backend tính weighted total & notice"]
+sequenceDiagram
+  autonumber
+  participant U as Người dùng
+  participant E as War Room / Eval Engine
+  participant A as AI Provider Adapter
+  participant G as Google Gemini API
+  participant V as Xác thực & Chấm điểm
 
-  Input -->|"Lượt 1–4"| War
-  War -->|"Lượt 1, 3: FAST · 2, 4: REASONING"| Adapter
-  Eval -->|"REASONING / LOW"| Adapter
-  Adapter -->|"Gửi prompt"| Gemini
-  Gemini -.->|"JSON thô"| Adapter
-  Adapter -->|"Kiểm tra"| Validate
-  Validate -->|"QuestionResponse"| Answer
-  Answer -.->|"Còn lượt"| Input
-  Answer -->|"Đủ 4 câu trả lời"| Eval
-  Validate -->|"VerdictResponse · API v1"| Total
+  loop War Room · 4 lượt
+    U->>E: Gửi bài nộp + lịch sử lượt đã trả lời
+    E->>A: Persona Prompt + đề bài & rubric
+    A->>G: Yêu cầu JSON (L1,3 FAST · L2,4 REASONING)
+    G-->>A: JSON câu hỏi thô
+    A->>V: Kiểm tra JSON + trích dẫn UTF-16
+    V-->>U: QuestionResponse
+  end
 
-  classDef focal fill:#fff3e6,stroke:#bf4520,color:#2d3142,stroke-width:2px
-  class Validate focal
+  U->>E: Gửi đủ 4 câu trả lời (Final Verdict)
+  E->>A: Eval Prompt · REASONING / LOW
+  A->>G: Đánh giá từng criterion theo rubric
+  G-->>A: JSON điểm & dẫn chứng thô
+  A->>V: Xác thực trích dẫn UTF-16 + tính weighted total
+  V-->>U: VerdictResponse · API v1 (kèm notice luyện tập)
 ```
 
 ## Công nghệ sử dụng
