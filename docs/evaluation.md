@@ -6,9 +6,18 @@ On input rejection the engine returns the existing `{ok: false, code, issues}` v
 
 ## Prompt, scoring and evidence
 
-The server resolves the challenge by ID from the validated catalog. The prompt passes the canonical brief, output requirements, constraints and complete rubric, including the scale, weights and score anchors. It passes the full submitted text and all four questions and answers as untrusted data, plus existing validated references as citation hints. The prompt asks for criterion scores and rationale, explicit missing evidence and uncertainty, strengths, critical gaps, highlights, and three to five actions tied to criterion IDs. It instructs the model to distinguish observations and assumptions from inferences and to avoid external claims.
+The server resolves the challenge by ID from the validated catalog. The evaluation input has four sections.
 
-For each criterion, the prompt asks the model to use the submission and every answer, including late clarifications outside the citation hints. The rationale justifies the anchor using what the student demonstrated or proposed and any missing, unverified or conflicting details. Use `observed` for relevant supplied text, including partial or contradictory evidence, and `missing` when there is no relevant evidence. The prompt checks whether proposed metrics are defined and distinguishes operational thresholds, pilot success thresholds, stop or continue rules, and actual measurements. Actions should build on the student's work and close specific gaps.
+| Section | Content |
+| --- | --- |
+| `challengeBrief` | Canonical task, supplied scenario and baseline facts, expected output and constraints |
+| `rubric` | Complete rubric with criterion IDs, descriptions, weights, scales and score anchors |
+| `candidateEvidence` | Verbatim submission and all four answers, labeled with the same source and one-based answer turn used in citations |
+| `judgeContext` | Persona and question text linked to each answer by turn, for interpreting the answer |
+
+The input sends each candidate text once and includes no preselected quotes from earlier questions. The candidate text and judge questions are untrusted data. Only the submission and answers can supply a quotation for the verdict.
+
+For each criterion, the prompt asks the model to check all candidate sources against the score anchors. The rationale uses the work demonstrated or proposed and any partial, missing, unverified or conflicting details. It can cover material points beyond the selected citations. Highlights select key excerpts. Use `observed` for relevant supplied text, including partial or contradictory evidence, and `missing` when there is no relevant evidence. Actions can refine an existing metric's measurement, complete or test an operational rule, add a separate success threshold, or verify the feasibility of a proposed response.
 
 The provider draft uses the verdict fields without `totalScore` and `notice`. The BE-01 validators reject unexpected fields, including model-supplied totals and weights. The server checks one finite in-range score per canonical criterion and calls `calculateWeightedTotal`. That helper divides each score by the canonical maximum because the contract fixes the minimum at zero. It multiplies by the canonical weight, adds the contributions and rounds the total once to two decimal places. The server then adds the fixed practice notice.
 
