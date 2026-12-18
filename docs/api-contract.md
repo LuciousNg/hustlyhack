@@ -1,21 +1,21 @@
 # Arena API contract — BE-01, version 1
 
-Version 1 covers the challenge GET endpoints (BE-02), the War Room question endpoint (BE-04) and the Final Verdict endpoint (BE-06), which uses the BE-05 evaluation engine. The BE-01 JSON mock examples use a separate challenge fixture. The [captured verdict exchange](./verdict-http-example.json) uses the server catalog.
+Version 1 covers the challenge GET endpoints, War Room question and Final Verdict. The app also exposes a credential-free liveness route outside the typed `ArenaApi` map. The original JSON examples use a separate synthetic catalog. The captured verdict exchange uses the server catalog. [Frontend handoff](./backend-handoff.md) · [Captured verdict](./verdict-http-example.json)
 
 ## Ownership and imports
 
 - `src/types/arena.ts`: canonical domain types only.
 - `src/contracts/arena-api.ts`: transport types, limits, persona order and HTTP error mapping; reuses domain types rather than redefining them.
 - `src/contracts/arena-validation.ts`: pure validation, evidence resolution, lifecycle checks and deterministic scoring. Safe to import from either side; no React, Next.js, environment access, provider SDK or network calls.
-- `docs/api-examples.json`: complete JSON request/response examples for every endpoint, a dependent follow-up, ready/completed sessions and an error. Tests validate these examples. This is documentation/test data, not the server's production catalog.
+- `docs/api-examples.json`: complete JSON examples for the four v1 product endpoints, a dependent follow-up, ready/completed sessions and an error. Tests validate these examples against their synthetic catalog.
 
 Frontend imports types with `import type` from `@/types/arena` or `@/contracts/arena-api`; use runtime validators from `@/contracts/arena-validation`. No additional dependency is needed. Zod is not a direct project dependency and was not added or imported through a transitive package.
 
 ## Trust boundary
 
-Future server handlers must resolve `challengeId` against a **server-owned, validated catalog** and use its brief, rubric, rights labels and persona policy. A syntactically valid but absent ID is 404. Call `validateChallenge` when loading canonical content; fail internally rather than serve invalid fixtures. A `permission_verified` label records a human-verified permission decision; validation cannot prove legal rights.
+Server handlers resolve `challengeId` against a **server-owned, validated catalog** and use the canonical brief, rubric, rights labels and persona policy. A syntactically valid but absent ID is 404. The repository validates the catalog before serving it. A `permission_verified` label records a human-verified permission decision.
 
-POST payloads contain only session correlation ID, challenge ID, submission and answered turns. Unknown fields are rejected recursively. Clients cannot provide a rubric, weights, totals, score, next persona, provider/model selection, arbitrary roles or system prompt. Persona fields within historical questions must match server policy; the server chooses the next persona independently. Submission and transcript text remain **untrusted data**, even after validation; future fixed server prompts must delimit them as data.
+POST payloads contain only session correlation ID, challenge ID, submission and answered turns. Unknown fields are rejected recursively. Clients cannot provide a rubric, weights, totals, score, next persona, provider/model selection, arbitrary roles or system prompt. Persona fields within historical questions must match server policy. The server chooses the next persona and passes submission and transcript as **untrusted data** separate from system instructions.
 
 The MVP contract is stateless: the client replays a bounded snapshot. `sessionId` is a correlation ID, **not an authorization token**, ownership proof or database key. Historical questions/answers are unverified client-supplied context. Shape/order/quote checks do not authenticate them or prove a session happened. Do not expose another user's practice results or claim authoritative audit history. Stronger integrity would require server-owned or signed state in a later approved task. No such infrastructure is assumed here.
 
@@ -68,10 +68,11 @@ The Backend computes offsets for new AI-generated evidence from a unique exact q
 
 ## Endpoints
 
-All successes are HTTP **200**, `Content-Type: application/json`, using the payloads below without an additional envelope. Handled failures use `ApiErrorResponse`. GET takes no body or query parameters and rejects unsupported query fields with 400. The detail handler awaits the Next.js `params` promise and validates the segment decoded by Next.js. Both handlers read the same server catalog, which is validated and cached on first use. The implemented sample ID is `campus-room-pilot`.
+All successes are HTTP **200**, `Content-Type: application/json`, using the payloads below without an additional envelope. Handled failures use `ApiErrorResponse`. Challenge GETs require no body or query parameters. Their handlers reject unsupported query fields with 400, read the same validated catalog, and use `campus-room-pilot` as the current sample. The detail handler awaits the Next.js `params` promise and validates the decoded segment.
 
 | Endpoint | Request | Success response | Failure statuses |
 | --- | --- | --- | --- |
+| `GET /api/health` | No required input | `{"status":"ok"}`, `Cache-Control: no-store` | No handler-specific error codes |
 | `GET /api/challenges` | No body/query | `{challenges: Challenge[]}`; empty list valid | 400 unsupported query, 500 |
 | `GET /api/challenges/[id]` | Path `id: string`, no body/query | `{challenge: Challenge}` | 400 malformed ID/query, 404, 500 |
 | `POST /api/arena/question` | `{sessionId, challengeId, submission, turns}`; 0..3 fully answered turns | `{sessionId, challengeId, mode: live \| mock, question: JudgeQuestion}` | 400, 404, 409, 413, 415, 429, 500, 502, 503, 504 |
@@ -111,13 +112,13 @@ For each score row, join `verdict.criteria[].criterionId` to `challenge.rubric.c
 | 409 | INVALID_SESSION_STATE | Question after four answers, verdict before four answers, or illegal lifecycle transition |
 | 413 | PAYLOAD_TOO_LARGE | Raw request body exceeds 128 KiB |
 | 415 | UNSUPPORTED_MEDIA_TYPE | Unsupported Content-Type |
-| 429 | RATE_LIMITED | Local request rate, AI concurrency, hourly generation allowance, duplicate snapshot or fingerprint capacity, or upstream rate limit |
+| 429 | RATE_LIMITED | Process request rate, concurrency, generation allowance, duplicate snapshot or fingerprint capacity. Also shared admission/attempt limits or upstream rate limiting. |
 | 502 | AI_OUTPUT_INVALID | Provider output fails structural/contextual validation |
-| 503 | AI_UNAVAILABLE | Provider missing/unconfigured or temporarily unavailable |
+| 503 | AI_UNAVAILABLE | Provider or shared store missing configuration or temporarily unavailable |
 | 504 | AI_TIMEOUT | Provider exceeded bounded deadline |
 | 500 | INTERNAL_ERROR | Sanitized unexpected failure or invalid server-owned fixture |
 
-The error body has shape `{error: {code, message, issues?, retryAfterSeconds?}}`. `code` comes from the allowlist and `message` is nonblank and at most 300 units. Optional `issues` contains 1..20 `{path, message}` entries (path ≤200, message ≤300 units). The optional integer `retryAfterSeconds` is 1..3,600 and applies to `RATE_LIMITED` and `AI_UNAVAILABLE`. Local limits return a matching `Retry-After` header and `retryAfterSeconds`. Both Arena POST endpoints attach a server-generated `X-Request-ID` and `Cache-Control: no-store` to handled responses.
+The error body has shape `{error: {code, message, issues?, retryAfterSeconds?}}`. `code` comes from the allowlist and `message` is nonblank and at most 300 units. Optional `issues` contains 1..20 `{path, message}` entries (path ≤200, message ≤300 units). The optional integer `retryAfterSeconds` is 1..3,600 and applies to `RATE_LIMITED` and `AI_UNAVAILABLE`. Local limits and shared admission return a matching `Retry-After` header and `retryAfterSeconds`. Shared provider budget exhaustion and upstream rate limits can omit both. Both Arena POST endpoints attach a server-generated `X-Request-ID` and `Cache-Control: no-store` to handled responses.
 
 Validation helpers return internal `{ok: true, value}` or `{ok: false, code, issues}` results. The verdict handler returns allowlisted error codes and messages, with `AI_OUTPUT_INVALID` and HTTP 502 for invalid provider output. Output validation failures do not trigger retries.
 
@@ -293,4 +294,4 @@ In the BE-01 mock example: evidence `2/5 × 60 = 24`, feasibility `3/5 × 40 = 2
 
 ## Verification scope
 
-`tests/arena-contracts.test.tsx` validates JSON mocks and domain rules. `tests/challenges.test.tsx` covers the catalog and GET handlers. `tests/war-room.test.tsx` covers the question handler with mocks and stubs. `tests/evaluation.test.tsx` verifies the internal verdict engine. `tests/verdict-api.test.tsx` covers the handler with a full mock War Room session, a nonzero total through a stubbed provider and safe HTTP errors. `tests/arena-protection.test.tsx` covers limits, concurrent requests, body validation and prompt and error boundaries. Hosted rate and spend controls and live evaluation quality remain pending.
+`tests/arena-contracts.test.tsx` validates the JSON fixtures and domain rules. The production HTTP suite tests health, challenge GETs and full mock practice. The API, evaluation and protection suites cover stubbed scoring, response validation, rate limits, concurrency and retries. The local live and real Redis checkpoints are listed separately from hosted deployment requirements. [Test guide](backend-testing.md) · [Verified checkpoints](product-strengths.md)

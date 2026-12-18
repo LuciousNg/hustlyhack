@@ -8,7 +8,7 @@ The selected host is Vercel. The platform guide covers Git import, Fluid Compute
 | Private hosted demo | Requires a verified access gate, origin restrictions, provider budget and a smoke test on the intended host. |
 | Public deployment | **BLOCKED.** Hosting, ingress access and abuse controls, shared quotas, provider spend limits and the public flow have yet to be verified. |
 
-Controlled local live runs have completed the four War Room turns (BE-08.5Q) and validated the restored Final Verdict (BE-08.5U). These runs do not establish hosted reliability. Final Verdict may omit relevant transcript evidence. Its score is AI-assisted practice feedback. Official contest results come from the organizers.
+BE-09C completed the local production live flow through four War Room questions and a valid Final Verdict. BE-09F verified the shared guard with real Redis from two local processes and a provider stub. Hosted smoke tests are still pending. Final Verdict may omit relevant transcript evidence. Its score is AI-assisted practice feedback. Official contest results come from the organizers. [Verified evidence](product-strengths.md)
 
 ## Build and run locally
 
