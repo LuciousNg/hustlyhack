@@ -257,9 +257,7 @@ test("instruction-like text stays in provider data and cannot supply rubric, mod
   assert.equal(asked.status, 200);
   const rejectedVerdict = await verdict(guard, request(reviewed), (draft) => createAiProvider({
     env: stubEnv, fetch: async (_, init) => {
-      assert.deepEqual(inspectPrompt(init, stubEnv.AI_MODEL_REASONING).candidateEvidence.answers[3], {
-        source: "answer", turn: 4, text: reviewed.turns[3].answer,
-      });
+      assert.equal(inspectPrompt(init, stubEnv.AI_MODEL_REASONING).turns[3].answer, reviewed.turns[3].answer);
       return output({ ...draft(), totalScore: 100 });
     },
   }), "live");

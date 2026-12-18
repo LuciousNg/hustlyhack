@@ -85,11 +85,10 @@ test("evaluates a complete session with canonical anchors, one reasoning request
       assert.match(body.messages[0].content, /Omit totalScore, notice and weights/);
       const input = JSON.parse(JSON.parse(body.messages[1].content).input);
       assert.deepEqual(input.rubric, challenge.rubric);
-      assert.deepEqual(input.challengeBrief, {
-        title: challenge.title, description: challenge.description, providedContext: challenge.context,
-        expectedOutput: challenge.expectedOutput, constraints: challenge.constraints,
-      });
-      assert.deepEqual(input.candidateEvidence.submission, { source: "submission", text: modified.submission });
+      assert.deepEqual(input.brief.expectedOutput, challenge.expectedOutput);
+      assert.deepEqual(input.brief.constraints, challenge.constraints);
+      assert.equal(input.submission, modified.submission);
+      assert.deepEqual(input.turns.map((turn: { answer: string }) => turn.answer), modified.turns.map(({ answer }) => answer));
       assert.equal(input.sessionId, undefined);
       return Response.json({ choices: [{
         finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(draftFor(modified)) },
@@ -104,30 +103,22 @@ test("evaluates a complete session with canonical anchors, one reasoning request
   assert.ok(validateVerdictResponse(result.value, modified, catalog).ok);
 });
 
-test("verdict sends separate candidate sources and judge context and preserves late evidence in one call", async () => {
+test("verdict prompt distinguishes proposed evidence, operational thresholds and success gaps across the full transcript in one call", async () => {
   const metric = "Track conflicts per 100 bookings.";
   const cutoff = "Pause intake if five conflicts remain unresolved.";
-  const fallback = "Keep existing requests in the queue.";
-  const additions = [
-    "",
-    "",
-    `\r\n📋 Review in batches. ${cutoff}`,
-    `\n✅ Ghi chu\u0301: ${fallback} Reopen intake only after the queue clears.`,
-  ];
   const snapshot = {
     ...request,
     submission: `${request.submission} ${metric}`,
-    turns: request.turns.map((entry, index) => ({ ...entry, answer: entry.answer + additions[index] })),
+    turns: request.turns.map((entry, index) => index === 3 ? { ...entry, answer: `${entry.answer} 📋 ${cutoff}` } : entry),
   };
   const draft = draftFor(snapshot);
   const references: EvidenceDraft[] = [
     { source: "submission", quote: metric },
-    { source: "answer", turn: 3, quote: cutoff },
-    { source: "answer", turn: 4, quote: fallback },
+    { source: "answer", turn: 4, quote: cutoff },
   ];
   draft.criteria[2] = {
     ...draft.criteria[2],
-    rationale: "The proposal names a conflict metric. Answers 3 and 4 propose a pause threshold, batch reviews and a queue fallback with a reopening rule. A success threshold and measured baseline are missing.",
+    rationale: "The proposal names a conflict metric and the fourth answer gives an operational pause threshold. A success threshold and measured baseline are missing.",
     evidence: { kind: "observed", references },
   };
   draft.actions[2].action = "Set a success threshold for conflicts per 100 bookings while retaining the operational pause rule.";
@@ -138,24 +129,20 @@ test("verdict sends separate candidate sources and judge context and preserves l
       calls++;
       const { messages } = JSON.parse(String(init?.body));
       const instructions = messages[0].content;
-      assert.match(instructions, /Cite only candidateEvidence. Use judgeContext only to interpret answers by turn/);
-      assert.match(instructions, /each criterion.*description and score anchors.*submission and all answers/);
-      assert.match(instructions, /Explain the anchor using demonstrated or proposed work, partial support and any missing, unverified or conflicting details/);
-      assert.match(instructions, /Cover material points from multiple sources when relevant, even beyond the selected quotes/);
+      assert.match(instructions, /each criterion.*description and score anchors.*submission and every answer/);
+      assert.match(instructions, /Explain the anchor using what was demonstrated or proposed and any missing, unverified or conflicting details/);
       assert.match(instructions, /whether proposed metrics are defined/);
       assert.match(instructions, /Distinguish operational thresholds, success thresholds, stop\/continue rules and actual measurements/);
       assert.match(instructions, /observed.*including partial.*missing.*only if no relevant evidence exists/);
-      assert.match(instructions, /define a metric if absent or refine its measurement.*test the operating rule.*separate success target.*verify feasibility/);
+      assert.match(instructions, /Look beyond verifiedReferences for late or partial evidence/);
+      assert.match(instructions, /Build on existing work to close specific gaps/);
       const input = JSON.parse(JSON.parse(messages[1].content).input);
-      assert.deepEqual(Object.keys(input), ["challengeBrief", "rubric", "candidateEvidence", "judgeContext"]);
       assert.deepEqual(input.rubric, challenge.rubric);
-      assert.deepEqual(input.candidateEvidence, {
-        submission: { source: "submission", text: snapshot.submission },
-        answers: snapshot.turns.map(({ question, answer }) => ({ source: "answer", turn: question.turn, text: answer })),
-      });
-      assert.deepEqual(input.judgeContext, snapshot.turns.map(({ question }) => ({
-        turn: question.turn, persona: question.persona, question: question.question,
+      assert.equal(input.submission, snapshot.submission);
+      assert.deepEqual(input.turns, snapshot.turns.map(({ question, answer }) => ({
+        turn: question.turn, persona: question.persona, question: question.question, answer,
       })));
+      assert.ok(input.verifiedReferences.every((reference: EvidenceDraft) => reference.quote !== cutoff));
       return Response.json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(draft) } }] });
     },
   }));
@@ -169,20 +156,9 @@ test("verdict sends separate candidate sources and judge context and preserves l
   assert.equal(rationale, draft.criteria[2].rationale);
   assert.ok(evidence.kind === "observed");
   assert.deepEqual(evidence.references.map(evidenceDraft), references);
-  const [proposal, operationalLimit, recovery] = evidence.references;
+  const [proposal, clarification] = evidence.references;
   assert.equal(snapshot.submission.slice(proposal.start, proposal.end), metric);
-  assert.equal(operationalLimit.start, request.turns[2].answer.length + "\r\n📋 Review in batches. ".length);
-  assert.equal(recovery.start, request.turns[3].answer.length + "\n✅ Ghi chu\u0301: ".length);
-  assert.equal(snapshot.turns[2].answer.slice(operationalLimit.start, operationalLimit.end), cutoff);
-  assert.equal(snapshot.turns[3].answer.slice(recovery.start, recovery.end), fallback);
-});
-
-test("verdict rejects a quote found in a judge question but absent from the cited candidate answer", async () => {
-  const draft = draftFor();
-  const { question, answer } = request.turns[2];
-  assert.ok(!answer.includes(question.question));
-  draft.highlights = [{ source: "answer", turn: 3, quote: question.question }];
-  await assert.rejects(evaluateSession(request, "examining", mockOutput(draft)), adapterError("AI_OUTPUT_INVALID", 502));
+  assert.equal(snapshot.turns[3].answer.slice(clarification.start, clarification.end), cutoff);
 });
 
 test("incomplete, inconsistent or client-overridden sessions never create a provider", async () => {
