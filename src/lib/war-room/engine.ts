@@ -2,11 +2,13 @@ import { Buffer } from "node:buffer";
 import type { Challenge, JudgeQuestion } from "@/types/arena";
 import type { AiMode, QuestionRequest, QuestionResponse } from "@/contracts/arena-api";
 import { validateGeneratedQuestion } from "@/contracts/arena-validation";
-import type { AiProvider, ModelPurpose } from "@/lib/ai/provider";
+import type { AiProvider, GenerationControl, ModelPurpose } from "@/lib/ai/provider";
+import { resolveQuestionEvidence, type QuestionDraft } from "@/lib/ai/evidence-resolution";
 import { AiProviderError } from "@/lib/ai/provider-error";
+import { questionOutputSchema } from "@/lib/ai/output-schema";
 import { buildQuestionPrompt } from "./prompt";
 
-export type QuestionProviderFactory = (mockQuestion: () => JudgeQuestion) => AiProvider;
+export type QuestionProviderFactory = (mockQuestion: () => QuestionDraft) => AiProvider;
 
 export interface QuestionPerformance {
   promptConstructionMs?: number;
@@ -22,10 +24,10 @@ function comparable(question: string) {
   return question.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}\p{M}]/gu, "");
 }
 
-function mockQuestion(prompt: ReturnType<typeof buildQuestionPrompt>): JudgeQuestion {
+function mockQuestion(prompt: ReturnType<typeof buildQuestionPrompt>): QuestionDraft {
   const { turn, persona, evidenceHint } = prompt;
   const followUp = evidenceHint.source === "answer";
-  const quote = `“${evidenceHint.quote}”`;
+  const quote = `“${Array.from(evidenceHint.quote).slice(0, 100).join("")}”`;
   const question = [
     `What evidence would justify investing pilot resources in the claim ${quote}?`,
     /measure|metric|count|success|rate|đo|tỷ lệ|số lượt/i.test(evidenceHint.quote)
@@ -46,9 +48,12 @@ export async function generateQuestion(
   challenge: Challenge,
   makeProvider: QuestionProviderFactory,
   timing: QuestionPerformance,
+  requestId?: string,
+  control?: GenerationControl,
 ): Promise<QuestionResponse> {
   const promptStarted = performance.now();
   const prompt = buildQuestionPrompt(challenge, request);
+  const outputSchema = questionOutputSchema(prompt.turn);
   timing.promptConstructionMs = performance.now() - promptStarted;
   timing.systemPromptBytes = Buffer.byteLength(prompt.systemInstructions);
   timing.promptDataBytes = Buffer.byteLength(prompt.input);
@@ -65,16 +70,29 @@ export async function generateQuestion(
       systemInstructions: prompt.systemInstructions,
       input: prompt.input,
       maxOutputTokens: purpose === "fast" ? 640 : 1024,
+      outputSchema,
+      requestId,
+      control,
+      task: { kind: "question", turn: prompt.turn },
       validate(output) {
         const validationStarted = performance.now();
         try {
-          const checked = validateGeneratedQuestion(output, request);
+          const resolved = resolveQuestionEvidence(output, request);
+          if (!resolved.ok) return resolved;
+          const checked = validateGeneratedQuestion(resolved.value, request);
           if (!checked.ok) return checked;
           const { question, evidence, followUpToTurn } = checked.value;
           const normalized = comparable(question);
-          if (!normalized || previousQuestions.has(normalized)) return { ok: false };
+          if (!normalized || previousQuestions.has(normalized)) return {
+            ok: false, issues: [{
+              path: "question.question", rule: normalized ? "duplicate_question" : "question_normalization",
+              message: "Expected a substantive, distinct question.",
+            }],
+          };
           if (prompt.turn > 1 && (evidence.source !== "answer" || evidence.turn !== prompt.turn - 1 || followUpToTurn !== evidence.turn)) {
-            return { ok: false };
+            return { ok: false, issues: [{
+              path: "question.evidence", rule: "latest_answer", message: "Expected a reference to the latest answer.",
+            }] };
           }
           return checked;
         } finally {

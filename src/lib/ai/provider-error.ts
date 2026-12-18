@@ -1,4 +1,5 @@
 import { ERROR_STATUS, type ApiErrorResponse } from "@/contracts/arena-api";
+import type { OutputDiagnostic } from "./output-diagnostics";
 
 const cases = {
   configuration: { code: "AI_UNAVAILABLE", message: "AI service is not configured." },
@@ -16,7 +17,7 @@ export class AiProviderError extends Error {
   readonly code: (typeof cases)[AiFailure]["code"];
   readonly status: (typeof ERROR_STATUS)[AiProviderError["code"]];
 
-  constructor(failure: AiFailure) {
+  constructor(failure: AiFailure, readonly outputValidation?: readonly OutputDiagnostic[]) {
     const { code, message } = cases[failure];
     super(message);
     this.name = "AiProviderError";

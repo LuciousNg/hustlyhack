@@ -3,13 +3,13 @@ import { test } from "node:test";
 import examples from "../docs/api-examples.json";
 import { PRACTICE_NOTICE, type VerdictRequest } from "../src/contracts/arena-api";
 import {
-  finalizeGeneratedVerdict, validateVerdictRequest, validateVerdictResponse, type VerdictDraft,
+  finalizeGeneratedVerdict, validateVerdictRequest, validateVerdictResponse,
 } from "../src/contracts/arena-validation";
+import { evidenceDraft, resolveVerdictEvidence, type AiVerdictDraft, type EvidenceDraft } from "../src/lib/ai/evidence-resolution";
 import { createAiProvider } from "../src/lib/ai/provider";
 import { AiProviderError } from "../src/lib/ai/provider-error";
 import { createChallengeRepository, getChallengeRepository } from "../src/lib/challenge-repository";
 import { evaluateSession, type EvaluationProviderFactory } from "../src/lib/evaluation/engine";
-import type { EvidenceReference } from "../src/types/arena";
 
 const catalog = getChallengeRepository().listChallenges();
 const challenge = getChallengeRepository().findChallenge("campus-room-pilot")!;
@@ -17,12 +17,12 @@ const checked = validateVerdictRequest({ ...examples.verdictRequest, challengeId
 assert.ok(checked.ok);
 const request = checked.value;
 
-function draftFor(input: VerdictRequest = request): VerdictDraft {
-  const answerEvidence = (turn: number): EvidenceReference => {
+function draftFor(input: VerdictRequest = request): AiVerdictDraft {
+  const answerEvidence = (turn: number): EvidenceDraft => {
     const quote = input.turns[turn - 1].answer;
-    return { source: "answer", turn, start: 0, end: quote.length, quote };
+    return { source: "answer", turn, quote };
   };
-  const references = [[input.turns[0].question.evidence, answerEvidence(1)], [answerEvidence(4)], [answerEvidence(3)]];
+  const references = [[evidenceDraft(input.turns[0].question.evidence), answerEvidence(1)], [answerEvidence(4)], [answerEvidence(3)]];
   return {
     criteria: challenge.rubric.criteria.map(({ id }, index) => ({
       criterionId: id,
@@ -82,7 +82,7 @@ test("evaluates a complete session with canonical anchors, one reasoning request
       assert.equal(body.reasoning_effort, "medium");
       assert.equal(body.max_completion_tokens, 3072);
       assert.doesNotMatch(body.messages[0].content, /PRIVATE STUDENT TEXT/);
-      assert.match(body.messages[0].content, /omit those and all weights/);
+      assert.match(body.messages[0].content, /Omit totalScore, notice and weights/);
       const input = JSON.parse(JSON.parse(body.messages[1].content).input);
       assert.deepEqual(input.rubric, challenge.rubric);
       assert.deepEqual(input.brief.expectedOutput, challenge.expectedOutput);
@@ -101,6 +101,64 @@ test("evaluates a complete session with canonical anchors, one reasoning request
   assert.equal(result.value.verdict.totalScore, 57);
   assert.equal(result.value.verdict.notice, PRACTICE_NOTICE);
   assert.ok(validateVerdictResponse(result.value, modified, catalog).ok);
+});
+
+test("verdict prompt distinguishes proposed evidence, operational thresholds and success gaps across the full transcript in one call", async () => {
+  const metric = "Track conflicts per 100 bookings.";
+  const cutoff = "Pause intake if five conflicts remain unresolved.";
+  const snapshot = {
+    ...request,
+    submission: `${request.submission} ${metric}`,
+    turns: request.turns.map((entry, index) => index === 3 ? { ...entry, answer: `${entry.answer} 📋 ${cutoff}` } : entry),
+  };
+  const draft = draftFor(snapshot);
+  const references: EvidenceDraft[] = [
+    { source: "submission", quote: metric },
+    { source: "answer", turn: 4, quote: cutoff },
+  ];
+  draft.criteria[2] = {
+    ...draft.criteria[2],
+    rationale: "The proposal names a conflict metric and the fourth answer gives an operational pause threshold. A success threshold and measured baseline are missing.",
+    evidence: { kind: "observed", references },
+  };
+  draft.actions[2].action = "Set a success threshold for conflicts per 100 bookings while retaining the operational pause rule.";
+  let calls = 0;
+  const outcome = await evaluateSession(snapshot, "examining", () => createAiProvider({
+    env: liveEnv,
+    fetch: async (_, init) => {
+      calls++;
+      const { messages } = JSON.parse(String(init?.body));
+      const instructions = messages[0].content;
+      assert.match(instructions, /each criterion.*description and score anchors.*submission and every answer/);
+      assert.match(instructions, /Explain the anchor using what was demonstrated or proposed and any missing, unverified or conflicting details/);
+      assert.match(instructions, /whether proposed metrics are defined/);
+      assert.match(instructions, /Distinguish operational thresholds, success thresholds, stop\/continue rules and actual measurements/);
+      assert.match(instructions, /observed.*including partial.*missing.*only if no relevant evidence exists/);
+      assert.match(instructions, /Look beyond verifiedReferences for late or partial evidence/);
+      assert.match(instructions, /Build on existing work to close specific gaps/);
+      const input = JSON.parse(JSON.parse(messages[1].content).input);
+      assert.deepEqual(input.rubric, challenge.rubric);
+      assert.equal(input.submission, snapshot.submission);
+      assert.deepEqual(input.turns, snapshot.turns.map(({ question, answer }) => ({
+        turn: question.turn, persona: question.persona, question: question.question, answer,
+      })));
+      assert.ok(input.verifiedReferences.every((reference: EvidenceDraft) => reference.quote !== cutoff));
+      return Response.json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(draft) } }] });
+    },
+  }));
+  assert.equal(calls, 1);
+  assert.ok(outcome.ok && validateVerdictResponse(outcome.value, snapshot, catalog).ok);
+  assert.equal(outcome.value.verdict.totalScore, 57);
+  assert.equal(outcome.value.verdict.notice, PRACTICE_NOTICE);
+  assert.deepEqual(outcome.value.verdict.actions, draft.actions);
+  const { evidence, score, rationale } = outcome.value.verdict.criteria[2];
+  assert.equal(score, draft.criteria[2].score);
+  assert.equal(rationale, draft.criteria[2].rationale);
+  assert.ok(evidence.kind === "observed");
+  assert.deepEqual(evidence.references.map(evidenceDraft), references);
+  const [proposal, clarification] = evidence.references;
+  assert.equal(snapshot.submission.slice(proposal.start, proposal.end), metric);
+  assert.equal(snapshot.turns[3].answer.slice(clarification.start, clarification.end), cutoff);
 });
 
 test("incomplete, inconsistent or client-overridden sessions never create a provider", async () => {
@@ -134,7 +192,9 @@ test("invalid rubric weights fail both catalog loading and verdict finalization"
   const invalid = structuredClone(challenge);
   invalid.rubric.criteria[0].weight--;
   assert.throws(() => createChallengeRepository([invalid]), /Invalid challenge catalog/);
-  assert.equal(finalizeGeneratedVerdict(draftFor(), invalid, request).ok, false);
+  const resolved = resolveVerdictEvidence(draftFor(), request);
+  assert.ok(resolved.ok);
+  assert.equal(finalizeGeneratedVerdict(resolved.value, invalid, request).ok, false);
 });
 
 test("rejects missing, duplicate and unknown criteria, non-finite and out-of-scale scores, and AI-owned totals or weights", async () => {
@@ -159,7 +219,7 @@ test("rejects altered evidence, wrong offsets, and unavailable answer sources", 
   const [reference] = draft.highlights;
   for (const invalid of [
     { ...reference, quote: "invented" },
-    { ...reference, end: reference.end - 1 },
+    { ...reference, end: 1 },
     { ...reference, turn: 5 },
     { ...reference, source: "external" },
   ]) {
@@ -167,6 +227,12 @@ test("rejects altered evidence, wrong offsets, and unavailable answer sources", 
     const criteria = draft.criteria.map((criterion) => ({ ...criterion, evidence: { kind: "observed", references: [invalid] } }));
     await assert.rejects(evaluateSession(request, "examining", mockOutput({ ...draft, criteria })), adapterError("AI_OUTPUT_INVALID", 502));
   }
+  const accepted = await evaluateSession(request, "examining", mockOutput(draft));
+  assert.ok(accepted.ok);
+  const verdict = accepted.value.verdict;
+  const [highlight] = verdict.highlights;
+  const wrongOffset = { ...verdict, highlights: [{ ...highlight, end: highlight.end - 1 }] };
+  assert.ok(!validateVerdictResponse({ ...accepted.value, verdict: wrongOffset }, request, catalog).ok);
 });
 
 test("explicit missing evidence is accepted while invalid improvement actions are rejected", async () => {

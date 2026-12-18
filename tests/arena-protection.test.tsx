@@ -40,14 +40,49 @@ function request(body: unknown, headers: Record<string, string> = {}, endpoint =
 }
 
 function question(guard: ArenaProtection, req: Request, factory = mockQuestion, mode = "mock") {
-  return protectArenaRequest("question", (generate) => handleQuestion(req, factory, generate), { protection: guard, mode });
+  return protectArenaRequest("question", (generate, id) => handleQuestion(req, factory, generate, id), { protection: guard, mode });
 }
 
 function verdict(guard: ArenaProtection, req: Request, factory = mockVerdict, mode = "mock") {
-  return protectArenaRequest("verdict", (generate) => handleVerdict(req, (input, state) => evaluateSession(input, state, factory), generate), {
+  return protectArenaRequest("verdict", (generate, id) => handleVerdict(req,
+    (input, state, requestId, control) => evaluateSession(input, state, factory, requestId, control), generate, id), {
     protection: guard, mode,
   });
 }
+
+test("Arena error logs correlate provider attempts and the public response without logging request data", async (t) => {
+  const log = t.mock.method(console, "info", () => {});
+  const guard = createArenaProtection(defaults);
+  const badJson = new Request("http://localhost/api/arena/question", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: "{",
+  });
+  const invalid = await question(guard, badJson, () => assert.fail("Invalid JSON reached the provider"));
+  await expectError(invalid, 400, "INVALID_JSON");
+
+  const failed = await verdict(guard, request(completed, {}, "verdict"), () => createAiProvider({
+    env: stubEnv, fetch: async () => new Response("private-upstream-body", { status: 503 }),
+  }), "live");
+  await expectError(failed, 503, "AI_UNAVAILABLE");
+
+  const entries = log.mock.calls.map(({ arguments: [entry] }) => JSON.parse(String(entry)));
+  for (const [response, endpoint, errorCode] of [
+    [invalid, "question", "INVALID_JSON"], [failed, "verdict", "AI_UNAVAILABLE"],
+  ] as const) {
+    const requestId = response.headers.get("X-Request-ID");
+    const route = entries.find((entry) => entry.event === "arena_request" && entry.requestId === requestId);
+    assert.ok(route);
+    assert.equal(route.endpoint, endpoint);
+    assert.equal(route.status, response.status);
+    assert.equal(route.errorCode, errorCode);
+    assert.ok(Number.isFinite(route.totalMs) && route.totalMs >= 0);
+  }
+  const provider = entries.find((entry) => entry.event === "ai_provider_request");
+  assert.ok(provider);
+  assert.equal(provider.requestId, failed.headers.get("X-Request-ID"));
+  assert.equal(provider.retryCount, 0);
+  assert.doesNotMatch(JSON.stringify(entries), /private-upstream-body|private-key-sentinel|authorization/i);
+  assert.ok(!JSON.stringify(entries).includes(completed.submission));
+});
 
 async function expectError(response: Response, status: number, code: string) {
   assert.equal(response.status, status);

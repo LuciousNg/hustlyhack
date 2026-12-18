@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ERROR_STATUS, type ApiErrorResponse } from "@/contracts/arena-api";
 import { validateQuestionRequest } from "@/contracts/arena-validation";
 import { AiProviderError } from "@/lib/ai/provider-error";
@@ -40,6 +41,7 @@ export async function handleQuestion(
   request: Request,
   makeProvider: QuestionProviderFactory,
   generate: GenerateArenaResponse = runGeneration,
+  requestId: string = randomUUID(),
 ): Promise<Response> {
   const started = performance.now();
   const timing: QuestionPerformance = {};
@@ -51,8 +53,10 @@ export async function handleQuestion(
     if (!prepared.ok) {
       response = errorResponse(prepared.code);
     } else {
-      response = await generate(prepared.request, async () => {
-        const body = await generateQuestion(prepared.request, prepared.challenge, makeProvider, timing);
+      response = await generate(prepared.request, async (takeRetry) => {
+        const body = await generateQuestion(prepared.request, prepared.challenge, makeProvider, timing, requestId, {
+          signal: request.signal, takeRetry,
+        });
         return Response.json(body, { headers: { "Cache-Control": "no-store" } });
       });
     }
@@ -69,6 +73,7 @@ export async function handleQuestion(
 
   console.info(JSON.stringify({
     event: "war_room_question_timing",
+    requestId,
     status: response.status,
     mode: timing.mode ?? null,
     purpose: timing.purpose ?? null,

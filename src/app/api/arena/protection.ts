@@ -2,7 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { ERROR_STATUS, type ApiErrorResponse, type QuestionRequest } from "@/contracts/arena-api";
 
 export type ArenaEndpoint = "question" | "verdict";
-type LimitReason = "request_rate" | "generation_quota" | "concurrency" | "duplicate" | "snapshot_capacity";
+type LimitReason = "request_rate" | "shared_request_rate" | "generation_quota" | "concurrency" | "duplicate" | "snapshot_capacity";
 
 const configFields = {
   requestLimit: { env: "AI_RATE_MAX_REQUESTS", fallback: 60, max: 10_000 },
@@ -90,7 +90,7 @@ export function createArenaProtection(config: ReturnType<typeof arenaProtectionC
     takeRequest(now());
   }
 
-  async function generate(endpoint: ArenaEndpoint, mode: string | undefined, input: QuestionRequest, run: () => Promise<Response>) {
+  async function generate(endpoint: ArenaEndpoint, mode: string | undefined, input: QuestionRequest, run: RunGeneration) {
     const started = now();
     for (const [hash, deadline] of snapshots) {
       if (deadline <= started) snapshots.delete(hash);
@@ -110,11 +110,24 @@ export function createArenaProtection(config: ReturnType<typeof arenaProtectionC
     // Reserve synchronously before awaiting provider work so competing requests cannot enter twice.
     snapshots.set(hash, Infinity);
     active++;
+    let retryAvailable = true;
+    function takeRetry() {
+      if (!retryAvailable) return false;
+      retryAvailable = false;
+      try {
+        takeGeneration(now());
+        return true;
+      } catch (error) {
+        if (error instanceof ArenaLimitError && error.reason === "generation_quota") return false;
+        throw error;
+      }
+    }
     try {
-      const response = await run();
+      const response = await run(takeRetry);
       if (response.ok) snapshots.set(hash, now() + config.duplicateMs);
       return response;
     } finally {
+      retryAvailable = false;
       active--;
       if (snapshots.get(hash) === Infinity) snapshots.delete(hash);
     }
@@ -124,5 +137,6 @@ export function createArenaProtection(config: ReturnType<typeof arenaProtectionC
 }
 
 export type ArenaProtection = ReturnType<typeof createArenaProtection>;
-export type GenerateArenaResponse = (input: QuestionRequest, run: () => Promise<Response>) => Promise<Response>;
+type RunGeneration = (takeRetry?: () => boolean) => Promise<Response>;
+export type GenerateArenaResponse = (input: QuestionRequest, run: RunGeneration) => Promise<Response>;
 export const runGeneration: GenerateArenaResponse = (_input, run) => run();

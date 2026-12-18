@@ -3,9 +3,11 @@ import { test } from "node:test";
 import { handleQuestion } from "../src/app/api/arena/question/handler";
 import { LIMITS, TURN_PERSONAS, type QuestionRequest, type QuestionResponse } from "../src/contracts/arena-api";
 import { validateApiErrorResponse, validateQuestionRequest, validateQuestionResponse } from "../src/contracts/arena-validation";
+import { evidenceDraft, type QuestionDraft } from "../src/lib/ai/evidence-resolution";
 import { createAiProvider } from "../src/lib/ai/provider";
 import { getChallengeRepository } from "../src/lib/challenge-repository";
 import type { QuestionProviderFactory } from "../src/lib/war-room/engine";
+import { buildQuestionPrompt } from "../src/lib/war-room/prompt";
 import type { JudgeQuestion } from "../src/types/arena";
 
 const endpoint = "http://localhost/api/arena/question";
@@ -46,6 +48,61 @@ async function failure(response: Response, status: number, code: string) {
 
 const addAnswer = (input: QuestionRequest, question: JudgeQuestion, answer: string): QuestionRequest => ({
   ...input, turns: [...input.turns, { question, answer }],
+});
+
+test("War Room prompts specialize by turn while preserving the required evidence links", async () => {
+  let request = initial;
+  const challenge = catalog.find(({ id }) => id === initial.challengeId)!;
+  const objectives = [
+    /user needs, value, feasibility or resources/,
+    /assumption, contradiction or unsupported claim in answer 1.*evidence or a concrete test that advances question 1/,
+    /untested assumption, metric, data gap, risk or alternative.*Avoid rephrasing resource concerns/,
+    /concrete implementation decision about data flow, conflicts, consistency, failures, tests or edge cases.*how a specific case would work or be tested/,
+  ];
+  for (const [index, objective] of objectives.entries()) {
+    const { systemInstructions, input } = buildQuestionPrompt(challenge, request);
+    assert.match(systemInstructions, new RegExp(`Practice judge ${TURN_PERSONAS[index]}`));
+    assert.match(systemInstructions, objective);
+    assert.match(systemInstructions, /one focused question grounded in the quote/);
+    assert.match(systemInstructions, /contiguous verbatim quote occurring once in its source.*Omit start and end/);
+    if (index > 0) {
+      assert.match(systemInstructions, /Cite the latest answer. evidence.source="answer"/);
+      assert.match(systemInstructions, new RegExp(`evidence.turn=followUpToTurn=${index}`));
+    } else {
+      assert.match(systemInstructions, /evidence.source="submission".*Omit evidence.turn and followUpToTurn/);
+    }
+    if (index > 1) {
+      assert.match(systemInstructions, /submission and previousTurns to find a new implication of the quoted claim that prior questions left open/);
+    } else {
+      assert.doesNotMatch(systemInstructions, /new implication of the quoted claim/);
+    }
+    assert.deepEqual(JSON.parse(input).previousTurns, request.turns.map(({ question, answer }) => ({ question: question.question, answer })));
+    if (index < 3) {
+      const { question } = await success(await handleQuestion(post(request), useMock), request);
+      request = addAnswer(request, question, `Synthetic answer ${index + 1} states a different assumption.`);
+    }
+  }
+});
+
+test("a technical question can probe a new implication while citing the latest answer at exact UTF-16 offsets", async () => {
+  const answers = ["We can spare one volunteer hour.", "A volunteer can resolve schedule disputes.", "📅 We use a shared sheet to log requests."];
+  let request = initial;
+  for (const answer of answers) {
+    const { question } = await success(await handleQuestion(post(request), useMock), request);
+    request = addAnswer(request, question, answer);
+  }
+  const quote = "a shared sheet";
+  const { question } = await success(await handleQuestion(post(request), (fixture) => createAiProvider({
+    env: { AI_MODE: "mock" },
+    mock: { output: {
+      ...fixture(),
+      question: "How would the shared sheet handle two simultaneous edits to the same booking?",
+      evidence: { source: "answer", turn: 3, quote },
+    } },
+  })), request);
+  assert.equal(question.persona, "technical_judge");
+  assert.equal(question.followUpToTurn, 3);
+  assert.deepEqual(question.evidence, { source: "answer", turn: 3, quote, start: 10, end: 24 });
 });
 
 test("first mock question is deterministic and grounded in the submitted text", async () => {
@@ -117,13 +174,18 @@ test("invalid, unknown, oversized and client override fields are rejected before
 
 test("response validator rejects a fabricated quote, incorrect offsets, wrong persona and repeated questions", async () => {
   const first = (await success(await handleQuestion(post(initial), useMock), initial)).question;
+  const wrongOffset = { ...first, evidence: { ...first.evidence, end: first.evidence.end - 1 } };
+  const corrupt = { sessionId: initial.sessionId, challengeId: initial.challengeId, mode: "mock", question: wrongOffset };
+  assert.ok(!validateQuestionResponse(corrupt, initial, catalog).ok);
+  await failure(await handleQuestion(post(addAnswer(initial, wrongOffset, "We count bookings.")),
+    () => assert.fail("Invalid client offsets reached the provider")), 400, "VALIDATION_ERROR");
   const request = addAnswer(initial, first, "We count completed bookings.");
   for (const modify of [
-    (q: JudgeQuestion) => ({ ...q, evidence: { ...q.evidence, quote: "fabricated" } }),
-    (q: JudgeQuestion) => ({ ...q, evidence: { ...q.evidence, end: q.evidence.end - 1 } }),
-    (q: JudgeQuestion) => ({ ...q, persona: "technical_judge" }),
-    (q: JudgeQuestion) => ({ ...q, question: first.question.toUpperCase().replace(/\?/g, " !") }),
-    (q: JudgeQuestion) => ({ ...q, evidence: first.evidence }),
+    (q: QuestionDraft) => ({ ...q, evidence: { ...q.evidence, quote: "fabricated" } }),
+    (q: QuestionDraft) => ({ ...q, evidence: { ...q.evidence, end: 1 } }),
+    (q: QuestionDraft) => ({ ...q, persona: "technical_judge" }),
+    (q: QuestionDraft) => ({ ...q, question: first.question.toUpperCase().replace(/\?/g, " !") }),
+    (q: QuestionDraft) => ({ ...q, evidence: evidenceDraft(first.evidence) }),
   ]) {
     await failure(await handleQuestion(post(request), (fixture) => createAiProvider({
       env: { AI_MODE: "mock" }, mock: { output: modify(fixture()) },
@@ -131,7 +193,7 @@ test("response validator rejects a fabricated quote, incorrect offsets, wrong pe
   }
   const validSecond = (await success(await handleQuestion(post(request), useMock), request)).question;
   const third = addAnswer(request, validSecond, "We compare the same rooms each week.");
-  const staleEvidence = { ...validSecond.evidence };
+  const staleEvidence = evidenceDraft(validSecond.evidence);
   await failure(await handleQuestion(post(third), (fixture) => createAiProvider({
     env: { AI_MODE: "mock" }, mock: { output: { ...fixture(), followUpToTurn: 1, evidence: staleEvidence } },
   })), 502, "AI_OUTPUT_INVALID");
