@@ -35,17 +35,20 @@ AI_PROVIDER=gemini-native
 AI_GEMINI_AUTH_MODE=google-api-key
 AI_API_KEY=
 AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
-AI_MODEL_FAST=gemini-flash-lite-latest
-AI_MODEL_REASONING=gemini-flash-latest
-AI_REASONING_EFFORT_FAST=
-AI_REASONING_EFFORT_REASONING=
-AI_TIMEOUT_FAST_MS=30000
-AI_TIMEOUT_REASONING_MS=30000
+AI_MODEL_FAST=gemini-3.5-flash-lite
+AI_MODEL_REASONING=gemini-3.5-flash-lite
+AI_REASONING_EFFORT_FAST=minimal
+AI_REASONING_EFFORT_REASONING=low
+AI_TIMEOUT_FAST_MS=60000
+AI_TIMEOUT_REASONING_MS=90000
+AI_MAX_RETRIES=1
 ```
 
-Google lists both rolling aliases. Their backing versions can change, so leave both effort variables blank to use model defaults. For an explicitly approved pinned-model test, Google documents `gemini-3.5-flash-lite` with `minimal` and `gemini-3.8-flash` with `medium`, both with structured output. The adapter validates explicit levels against known model IDs and maps the values to `generationConfig.thinkingConfig.thinkingLevel` (for example, `MINIMAL` and `MEDIUM`). It omits thinking configuration with blank effort. [Model aliases](https://aistudio.google.com/docs/models#model-versions) · [Google Gemini Cookbook model listing](https://colab.research.google.com/github/google-gemini/cookbook/blob/main/quickstarts/Models.ipynb) · [Thinking levels](https://ai.google.dev/gemini-api/docs/thinking)
+This is the tested BE-09C local live profile. The adapter validates explicit levels against known model IDs and maps them to `generationConfig.thinkingConfig.thinkingLevel`. Blank effort omits this configuration. Hosted live also requires the shared Redis profile. [Thinking levels](https://ai.google.dev/gemini-api/docs/thinking) · [Hosted live configuration](vercel-deployment.md#environment-profiles)
 
 ### XAH Gemini Native
+
+This is an alternate transport profile. The direct Google profile above was used for the local live end-to-end checkpoint.
 
 Use an XAH credential. The adapter accepts `https://api.xah.io` or its `/v1beta` base and sends `Authorization: Bearer <XAH token>` to the documented native route. The XAH guide confirms the route, Bearer auth and a basic `contents[].parts[]` payload. It does not establish support for the two aliases below, `thinkingConfig`, `candidateCount`, `maxOutputTokens`, `responseMimeType` or `responseJsonSchema` on the configured model. Confirm the aliases with XAH before a smoke test. If either is unavailable, obtain approval for model IDs XAH confirms for the native endpoint. [XAH native provider routes](https://xah.io/llm-api/setup)
 
@@ -67,6 +70,8 @@ Each Gemini auth mode is restricted to its own origin. Configure the key issued 
 
 ### OpenAI-compatible
 
+This alternate profile illustrates transport configuration. Select models available to the chosen gateway for a separately approved test.
+
 The adapter appends `/chat/completions` to the trusted HTTPS base including its version prefix. It sends one non-streaming request with Bearer auth, `max_completion_tokens`, `n: 1` and optional `reasoning_effort`. Models on other compatible services must support these fields and the OpenAI-style response envelope. [Chat Completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai#thinking)
 
 ```dotenv
@@ -74,10 +79,11 @@ AI_MODE=live
 AI_PROVIDER=openai-compatible
 AI_API_KEY=
 AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
-AI_MODEL_FAST=gemini-3.8-flash
-AI_MODEL_REASONING=gemini-3.8-flash
-AI_REASONING_EFFORT_FAST=low
-AI_REASONING_EFFORT_REASONING=medium
+AI_MODEL_FAST=
+AI_MODEL_REASONING=
+# Set optional effort only if supported by the selected gateway and model.
+AI_REASONING_EFFORT_FAST=
+AI_REASONING_EFFORT_REASONING=
 ```
 
 ### Native Anthropic Messages
@@ -163,7 +169,7 @@ The adapter logs up to eight diagnostics from known rules. It limits paths to re
 | Verdict | Canonical criterion ID enum and count, common upper score bound based on the largest scale, and priority range 1–5 | Exact rubric coverage with distinct IDs, the score range for each individual criterion, and action priorities matching array order |
 | Public response | Only generated draft fields. No session or challenge ID, mode, total score, or practice notice. | The server attaches envelope identity and mode, computes the weighted total and attaches the notice. The verdict route validates the assembled response. |
 
-The projection is sent to Gemini with the request. The server resolves each draft quote with case-sensitive, contiguous matching in the exact submission or selected answer. It preserves whitespace, punctuation and Unicode representation. It rejects no match and multiple matches, including overlapping occurrences. JavaScript string indices give the zero-based UTF-16 offsets, and the existing validators still verify the exact slice. Verdict action order and score-to-criterion relationships are enforced by the Backend. BE-08.5F identified an AI-supplied offset mismatch. The new draft removes that responsibility from the model. Live behavior after this change has yet to be measured. [Gemini structured output constraints](https://ai.google.dev/gemini-api/docs/structured-output#limitations)
+The projection is sent to Gemini with the request. The server resolves each draft quote with case-sensitive, contiguous matching in the exact submission or selected answer. It preserves whitespace, punctuation and Unicode representation. It rejects no match and multiple matches, including overlapping occurrences. JavaScript string indices give the zero-based UTF-16 offsets, and the validators verify the exact slice. Verdict action order and score-to-criterion relationships are enforced by the Backend. BE-09C verified the question and verdict evidence on a local live run. Exact offsets do not imply that a verdict covers all relevant evidence. [Gemini structured output constraints](https://ai.google.dev/gemini-api/docs/structured-output#limitations)
 
 ## Timeout policy
 
@@ -172,7 +178,7 @@ The projection is sent to Gemini with the request. The server resolves each draf
 | `AI_TIMEOUT_FAST_MS` | War Room turns 1 and 3 | 30,000 ms |
 | `AI_TIMEOUT_REASONING_MS` | War Room turns 2 and 4 and Final Verdict | 30,000 ms |
 
-Both variables accept whole decimal integers from `1000` through `120000`. Omitting a setting uses its default. An explicitly blank or invalid value fails live configuration with `503 AI_UNAVAILABLE` before any upstream request. Mock mode skips live timeout and credential configuration. Purpose selects the deadline even when both purposes share one model ID. The existing optional `timeoutMs` argument for direct server-side diagnostics remains an override with its original 1–60,000 ms bounds. The HTTP engines use the purpose policy.
+Locally both variables accept whole decimal integers from `1000` through `120000`. Vercel live outside Development rejects values over `90000` when the Vercel runtime indicator is present. Omitting a setting uses its default. An explicitly blank or invalid value fails live configuration with `503 AI_UNAVAILABLE` before any upstream request. Mock skips live timeout and credential configuration. Purpose selects the deadline even when both purposes share one model ID. The optional `timeoutMs` argument for direct server-side diagnostics has 1–60,000 ms bounds. The HTTP engines use the purpose policy.
 
 For a proposed local experiment, set the following in `.env.local` and restart the server.
 
@@ -183,7 +189,7 @@ AI_TIMEOUT_REASONING_MS=90000
 
 The provider deadline covers headers and response body for all live transports. The adapter aborts transport on expiry, clears the timer when the request settles and returns `504 AI_TIMEOUT` for a local deadline. Network failures retain `503 AI_UNAVAILABLE`. Admission still counts the attempt toward the existing quota. In-flight requests occupy a concurrency slot and suppress duplicates. The guard releases the slot and failed snapshot reservation when the timed-out attempt settles. A later user-initiated request remains subject to the same limits.
 
-The incoming body read deadline is 10 seconds, before AI generation begins. The application has no separate overall route deadline. End-to-end time includes ingress, body reading, application work and the provider wait. Mock E2E uses a 5-second HTTP client deadline inside a 45-second test budget. Earlier live diagnostics used a 35-second client deadline, which would end before either experimental provider deadline. Verify browser or API client, proxy and hosting execution limits before using a longer deadline. Hosting behavior at 60 or 90 seconds remains unverified.
+The incoming body read deadline is 10 seconds, before AI generation begins. Both hosted Arena routes declare a 120-second Function duration. Direct Frontend calls should allow 130 seconds. Mock E2E uses a 5-second HTTP client deadline inside a 45-second test budget. Verify hosted and proxy behavior separately. [Vercel time budget](vercel-deployment.md#function-compatibility-and-time-budget)
 
 A longer deadline gives the upstream more time to finish. Inference speed stays the same, and users and queued requests may wait longer.
 
@@ -193,7 +199,7 @@ A longer deadline gives the upstream more time to finish. Inference speed stays 
 
 After an eligible 503, the adapter waits 1,000 ms plus uniformly sampled integer jitter from 0 through 500 ms. A valid `Retry-After` with a longer delay takes precedence. Both delta seconds and HTTP dates are accepted. Backoff must leave at least 1,000 ms before the original deadline for the second request and its body. The adapter checks again after waiting. The same abort signal and monotonic deadline cover both attempts and the wait. A client cancellation propagated by the server cancels the wait or in-flight fetch. [HTTP Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#name-retry-after)
 
-Both Arena routes share a process-local allowance. A generation uses one unit at admission, which preserves the existing behavior. An actual retry takes one additional unit immediately before dispatch. Exhaustion preserves the first 503. Standalone adapter callers need an explicit retry-budget callback. The concurrency slot and duplicate reservation stay active throughout both attempts and backoff. Provider charges may apply to either attempt. Local accounting neither guarantees exactly-once billing nor guarantees availability. Retry cannot correct a prompt or invalid evidence. [Arena protection](./security.md)
+Within each process, a generation uses one local unit at admission. The local retry callback charges one additional unit. If that callback denies retry, the initial provider failure is retained. With shared live protection, each actual dispatch separately reserves one Redis unit, including retry. Exhaustion of the shared provider counter returns `429 RATE_LIMITED`. A shared store failure blocks dispatch. The process-local concurrency slot and duplicate reservation remain active during backoff. Provider charges may apply to either attempt. [Arena protection](./security.md)
 
 The existing `ai_provider_request` entry keeps the same diagnostic request ID and adds attempt numbers, upstream statuses, remaining deadline, attempt count, retry eligibility, delay and outcome. `providerMs` measures the entire provider operation. `headersMs` measures from the start of the operation to the final attempt's response headers when available. Logs omit upstream error bodies and raw Retry-After headers.
 
@@ -201,7 +207,7 @@ The existing `ai_provider_request` entry keeps the same diagnostic request ID an
 
 Run `npm test` for the mock provider, all three live transport configurations with injected HTTP responses, and domain regression coverage. Run `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:e2e` for project and backend HTTP checks. The automated tests require no provider connection.
 
-A controlled live smoke test requires an approved provider endpoint, a scoped credential, supported FAST and REASONING model IDs, outbound HTTPS access and an agreed spend limit. BE-08.2A observed roughly 60 seconds to complete a minimal Gemini request through the OpenAI-compatible transport and a 30-second timeout on the War Room path. BE-08.2B and BE-08.5A validate the Anthropic and Gemini native transports with stubs. Native live credential access, latency, output quality and token usage still require approved tests.
+A controlled live smoke test requires an approved provider endpoint, scoped credentials, supported models, outbound HTTPS and an agreed spend limit. BE-09C verified a local production session with four Gemini Native questions and a valid Verdict. BE-09F verified the shared guard against real Redis from two local processes with Gemini stubbed. Hosted live is still pending. [Verified checkpoints](product-strengths.md) · [Frontend handoff](backend-handoff.md)
 
 ## War Room latency and live comparison
 
@@ -229,6 +235,4 @@ BE-08.5L replayed the same synthetic submission and answered history from BE-08.
 
 The stub tests verify the instructions, transcript and rubric in the provider request and validate returned fixtures. BE-08.5L did not measure provider tokens, latency or live output quality.
 
-After live testing is approved, compare the BE-04 baseline `739a5a5` and BE-04.1 in separately prepared local copies on the same machine. Keep the same model IDs, endpoint, deadline and fixed synthetic payloads. Leave effort unset on the baseline. Use `low`/`medium` on the optimized version and restart the server for the new configuration.
-
-Use the [PowerShell War Room walkthrough](./api-contract.md#manual-war-room-smoke-test-in-powershell) with `AI_MODE=live` only for the approved test. Reuse the same synthetic first-question transcript and two contrasting answers across builds so generated first questions do not change the comparison inputs. Time the `Invoke-RestMethod` call with `Measure-Command` for end-to-end latency on both builds. On the optimized server, also note the per-stage timing. Compare successful schema validation, the quoted evidence and whether the follow-ups probe different claims. Record timeouts and invalid outputs alongside successful timings, and stop on `429` or `503` without retry. BE-04.1 has not run this benchmark.
+For a separately approved comparison, reuse the same synthetic inputs and record config, valid completions, stage timings, retries and failures. Use the tested profile above for the current baseline, rather than the historical experimental settings. [Local production smoke procedure](backend-testing.md)

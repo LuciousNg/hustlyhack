@@ -15,6 +15,8 @@ Tận dụng tài sản hiện có của Hustlyspace — cuộc thi, cộng đ�
 
 Tài liệu concept & product direction
 
+Các phần thiết kế, kinh doanh và KPI bên dưới là đề xuất. Để đối chiếu những gì đã triển khai và kiểm thử, xem [Điểm mạnh sản phẩm](product-strengths.md) và [Bàn giao Frontend](backend-handoff.md).
+
 # **1\. Tóm tắt điều hành**
 
 Hustly Shadow-Arena: AI War Room là một lớp sản phẩm mới nằm trong hệ sinh thái Hustlyspace. Sản phẩm biến các đề bài contest thành những phiên luyện tập có cấu trúc: người dùng chọn thử thách, giải quyết bài toán, bảo vệ phương án trước hội đồng AI đa vai trò và nhận báo cáo đánh giá dựa trên rubric.

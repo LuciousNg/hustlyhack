@@ -141,6 +141,7 @@ npm run start
 | Tài liệu | Nội dung |
 | --- | --- |
 | [API Contract](docs/api-contract.md) | API v1 và ví dụ dữ liệu |
+| [Bàn giao Backend cho Frontend](docs/backend-handoff.md) | Tích hợp trọn luồng, lỗi, phiên và checklist |
 | [Kiến trúc hệ thống](docs/system-architecture.md) | Ranh giới module và luồng xử lý |
 | [AI Provider](docs/ai-provider.md) · [Evaluation](docs/evaluation.md) | Cấu hình provider và đánh giá theo rubric |
 | [Bảo mật](docs/security.md) · [Triển khai](docs/deployment.md) | Bảo vệ tài nguyên và điều kiện mở truy cập |

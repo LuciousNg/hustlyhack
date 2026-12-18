@@ -66,6 +66,8 @@ For valid metadata with a short code, the helper builds only the fixed HTTPS ori
 
 ## Frontend and API handoff
 
+Use the [official Backend handoff](backend-handoff.md#10-hustlyspace-integration-contract) for exact helper signatures, a Next.js integration snippet and session handling. This document records the host-side navigation agreement and rollout checklist.
+
 1. Pass decoded query parameters to `resolveHustlyspaceNavigation(query, catalog)` from `@/lib/hustlyspace-integration`. Use the validated challenge list from `GET /api/challenges`, or pass the canonical repository output in a server component. Preserve duplicate values when adapting Next.js page `searchParams` so validation can reject them.
 2. When `selectedChallengeId` is present, open that practice challenge. Otherwise show the general Arena catalog. Display the return link only when `returnHref` exists. Use optional `lang` and `theme` as display hints when supported.
 3. Start a normal anonymous practice session. Send its session ID, selected challenge ID, submission and transcript to the existing endpoints. Keep the integration metadata in the navigation layer. It should not be added to API queries, request bodies, AI prompts or usage logs.
