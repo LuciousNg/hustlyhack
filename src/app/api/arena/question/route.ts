@@ -3,6 +3,7 @@ import { protectArenaRequest } from "../protected-route";
 import { handleQuestion } from "./handler";
 
 export const runtime = "nodejs";
+export const maxDuration = 120;
 
 export function POST(request: Request) {
   return protectArenaRequest("question", (generate, requestId) => handleQuestion(request, (mockQuestion) => {

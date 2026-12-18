@@ -1,5 +1,7 @@
 # Backend deployment readiness
 
+The selected host is Vercel. The platform guide covers Git import, Fluid Compute, the 120-second Node.js Function durations for both Arena POSTs, Preview protection, environment settings and the anonymous public live release gate. Hosted settings and smoke tests are still pending. [Vercel deployment guide](./vercel-deployment.md)
+
 | Gate | State |
 | --- | --- |
 | Local production | Verify the production build and loopback HTTP suite below. The suite covers health and the complete mock Backend flow. |
@@ -38,7 +40,7 @@ Open a second terminal and run `Invoke-RestMethod http://127.0.0.1:3000/api/heal
 
 - [ ] Put the entire private demo behind the host's access gate or trusted ingress. Serve the UI and API on the same origin through the gate, including direct requests to Arena POSTs. Close direct access to the origin. If the gate uses cookies, verify the browser receives them and can call the API without putting credentials in Frontend code. Verify access is denied to an unauthenticated browser and direct API clients. Place health probes on a private path through the same infrastructure or give the probe authorized access.
 - [ ] Enforce ingress body-size, connection, slow-body and per-caller request limits before requests reach the app. Arena POSTs bound JSON bodies to 128 KiB and use a 10-second application body-read deadline. A request may occupy resources before generation admission. Apply any caller-based limits at a trusted boundary using identity supplied by that boundary. The app's shared limiter does not use client-provided IP headers. [Next.js reverse proxy guidance](https://nextjs.org/docs/app/guides/self-hosting#reverse-proxy)
-- [ ] Verify execution deadlines, proxy and client timeouts, and cancellation at the intended host. Allow for ingress and body reading, application overhead and the full configured provider deadline. Any upstream retry and backoff share that provider deadline. Test memory and request capacity with the intended instance size and concurrency.
+- [ ] Verify execution deadlines, proxy and client timeouts, and cancellation on Vercel and any host website gateway. Allow for ingress and body reading, application overhead and the full configured provider deadline. Any upstream retry and backoff share that provider deadline. For direct requests, use a 130-second client timeout. Test memory and request capacity with the intended instance size and concurrency.
 - [ ] Verify server-only secret injection and inspect browser bundles and logs. Use a dedicated demo key, then verify quotas and spending controls for the entire deployment.
 - [ ] Run health, a fresh-browser mock flow, error-recovery checks and a separate approved live smoke on the target host. For public access, also verify cross-instance rate and generation enforcement, restart behavior, and any public-use controls agreed by the owner. Record these results before opening access.
 

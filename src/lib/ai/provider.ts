@@ -47,6 +47,8 @@ type ProviderOptions = {
 };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+// The Arena functions allow 120 s. Reserve 10 s for reading the request and 20 s for other work.
+const VERCEL_MAX_PROVIDER_TIMEOUT_MS = 90_000;
 type ReasoningEffort = "low" | "medium" | "high";
 
 function configuredTimeout(value: string | undefined) {
@@ -66,6 +68,15 @@ function reasoningEffort(value: string | undefined): ReasoningEffort | undefined
 }
 
 function liveConfig(env: NonNullable<ProviderOptions["env"]>) {
+  const timeouts = {
+    fast: configuredTimeout(env.AI_TIMEOUT_FAST_MS),
+    reasoning: configuredTimeout(env.AI_TIMEOUT_REASONING_MS),
+  };
+  if (env.VERCEL === "1" && env.VERCEL_ENV !== "development" &&
+      Math.max(timeouts.fast, timeouts.reasoning) > VERCEL_MAX_PROVIDER_TIMEOUT_MS) {
+    throw new AiProviderError("configuration");
+  }
+
   const provider = env.AI_PROVIDER?.trim() ?? "openai-compatible";
   if (provider !== "openai-compatible" && provider !== "anthropic" && provider !== "gemini-native") {
     throw new AiProviderError("configuration");
@@ -99,10 +110,7 @@ function liveConfig(env: NonNullable<ProviderOptions["env"]>) {
     retryEnabled: configuredRetries(env.AI_MAX_RETRIES) === 1 &&
       provider === "gemini-native" && env.AI_GEMINI_AUTH_MODE === "google-api-key",
     models: { fast, reasoning },
-    timeouts: {
-      fast: configuredTimeout(env.AI_TIMEOUT_FAST_MS),
-      reasoning: configuredTimeout(env.AI_TIMEOUT_REASONING_MS),
-    },
+    timeouts,
     efforts: {
       fast: provider === "gemini-native" ? undefined : reasoningEffort(env.AI_REASONING_EFFORT_FAST),
       reasoning: provider === "gemini-native" ? undefined : reasoningEffort(env.AI_REASONING_EFFORT_REASONING),

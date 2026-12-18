@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import capture from "../../docs/verdict-http-example.json";
 import { ERROR_STATUS, LIMITS, PRACTICE_NOTICE, TURN_PERSONAS, type ApiErrorCode, type QuestionRequest } from "../../src/contracts/arena-api";
@@ -62,6 +63,15 @@ function assertEvidence(evidence: EvidenceReference, input: QuestionRequest) {
   assert.ok(evidence.start >= 0 && evidence.end > evidence.start && evidence.end <= source.length);
   assert.equal(source.slice(evidence.start, evidence.end), evidence.quote);
 }
+
+test("production build gives both Arena Node.js routes a 120-second function duration", async () => {
+  const config = JSON.parse(await readFile(".next/server/functions-config-manifest.json", "utf8"));
+  const edge = JSON.parse(await readFile(".next/server/middleware-manifest.json", "utf8"));
+  for (const path of ["/api/arena/question", "/api/arena/verdict"]) {
+    assert.equal(config.functions[path]?.maxDuration, 120, path);
+    assert.ok(!Object.hasOwn(edge.functions, path), path);
+  }
+});
 
 test("production health serves a minimal uncached liveness response without AI credentials", suite, async (t) => {
   const request = await startMockServer(t);

@@ -14,6 +14,8 @@ BE-07 adds process-local request limits, bounded AI concurrency and short duplic
 
 **Backend readiness:** the local production server supports mock integration and has completed controlled live War Room and Final Verdict benchmarks. Hosted private access and public deployment require verification on the intended host. Final Verdict is AI-assisted practice feedback and may omit relevant transcript evidence. Official contest results come from the organizers. [Frontend handoff](./docs/backend-handoff.md) · [Deployment readiness](./docs/deployment.md)
 
+Vercel is the selected host. Both Arena POSTs declare a 120-second Node.js Function duration. Use a protected mock Preview for hosted verification. Anonymous public live remains blocked pending deployed WAF rules, a shared attempt and concurrency budget, and verified provider limits. [Vercel deployment guide](./docs/vercel-deployment.md)
+
 ## Problem
 
 Students often lack a realistic rehearsal before entering a contest: they may not know how judges interpret the rubric, what assumptions they will be challenged on, or which parts of their work need improvement. At the same time, contest organizers may have reusable briefs, rubrics and learning materials from prior seasons, subject to permission.
@@ -187,6 +189,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
     ├── HACK@HUSTLY-Booklet.pdf
     ├── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
     ├── security.md
+    ├── vercel-deployment.md
     └── verdict-http-example.json
 ```
 
