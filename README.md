@@ -10,7 +10,7 @@ Shadow-Arena là đấu trường tổng duyệt cuộc thi dành cho sinh viên
 | --- | --- |
 | Thư viện và chi tiết challenge | Catalog và trang chi tiết đọc và xác thực dữ liệu API v1, hiển thị nguồn, quyền sử dụng và rubric theo từng mức điểm. |
 | Solo Sprint | Bản nháp tự lưu trong trình duyệt. Tải lại khi đang soạn giữ nguyên hạn giờ. Khi xác nhận, phiên khóa nguyên văn bài nộp (tối đa 16.000 đơn vị UTF-16). Làm lại tạo phiên mới từ bản nháp. |
-| AI War Room | Backend có bốn lượt với Investor, Investor hỏi tiếp, Skeptic và Technical Judge. |
+| AI War Room | Giao diện gửi bốn lượt theo thứ tự Investor, Investor hỏi tiếp, Skeptic và Technical Judge. Khi lỗi, câu trả lời đã xác nhận được giữ lại để thử lại thủ công. Chế độ mô phỏng hiển thị nhãn Simulated AI. |
 | Final Verdict theo rubric | Backend trả điểm theo tiêu chí, dẫn chứng và hành động cải thiện. Resolver xác minh trích dẫn, xác định UTF-16 offsets và tổng điểm được tính bằng code theo trọng số. |
 | Hustlyspace Integration Contract | Helper xác thực metadata, chọn challenge và dựng link quay lại. Chưa nối Frontend hoặc tích hợp trên Hustlyspace. |
 | Mock và Live AI | Backend hỗ trợ cả hai chế độ. Luồng API đã chạy qua production smoke test cục bộ với Gemini Native. |
