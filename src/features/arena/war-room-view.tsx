@@ -6,7 +6,8 @@ import { Drawer } from "@astryxdesign/core/Drawer";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Badge, Button, Card, Dialog, ErrorState, LoadingState, Textarea } from "@/components/ui";
 import { LIMITS, TURN_PERSONAS, type AiMode, type VerdictResponse, type VerdictRequest } from "@/contracts/arena-api";
-import { requestVerdict } from "./verdict";
+import { requestVerdict, type VerdictFailure } from "./verdict";
+import { RetryButton } from "./retry-button";
 import { VerdictRequestPanel } from "./verdict-view";
 import { JUDGE_PERSONAS, type Challenge, type JudgePersona, type JudgeQuestion } from "@/types/arena";
 import Link from "next/link";
@@ -100,18 +101,6 @@ export function QuestionBlock({ question, onEvidence }: {
   );
 }
 
-function RetryQuestion({ retryAt, onRetry }: { retryAt: number; onRetry: () => void }) {
-  const [now, setNow] = useState(Date.now);
-  const seconds = Math.max(0, Math.ceil((retryAt - now) / 1000));
-  const waiting = seconds > 0;
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, [waiting]);
-  return <Button variant="secondary" label={waiting ? `Retry in ${seconds}s` : "Retry"} isDisabled={waiting} onClick={onRetry} />;
-}
-
 type Props = {
   challenge: Challenge;
   submission: string;
@@ -133,7 +122,7 @@ export function WarRoom({ challenge, submission, sessionId, onProgress, onExit, 
     if (pending || turns.length) onProgress({ type: "progress", turns, pending: pending ?? null });
   }, [turns, pending, onProgress]);
   const loading = status === "loading";
-  const ready = status === "ready";
+  const ready = status === "ready" && turns.length === TURN_PERSONAS.length && !pending;
   const evidence = pending?.evidence;
   const source = evidence?.source === "answer" ? turns[evidence.turn - 1].answer : submission;
   const progress = turns.length;
@@ -154,12 +143,12 @@ export function WarRoom({ challenge, submission, sessionId, onProgress, onExit, 
   }
   const inFlight = useRef<AbortController | null>(null);
   const [evaluating, setEvaluating] = useState(false);
-  const [verdictError, setVerdictError] = useState<string>();
+  const [verdictError, setVerdictError] = useState<VerdictFailure>();
 
   useEffect(() => () => inFlight.current?.abort(), []);
 
   async function evaluate() {
-    if (!ready || !mode || inFlight.current) return;
+    if (!ready || !mode || inFlight.current || (verdictError?.retryAt ?? 0) > Date.now()) return;
     const controller = new AbortController();
     inFlight.current = controller;
     setEvaluating(true);
@@ -175,7 +164,7 @@ export function WarRoom({ challenge, submission, sessionId, onProgress, onExit, 
     }
     inFlight.current = null;
     setEvaluating(false);
-    setVerdictError(result.message);
+    setVerdictError(result);
   }
 
   useEffect(() => {
@@ -286,7 +275,7 @@ export function WarRoom({ challenge, submission, sessionId, onProgress, onExit, 
               message={room.error.message} />
             {room.error.code === "CHALLENGE_NOT_FOUND" ? (
               <Link href="/arena" className="arena-nav-link inline-flex min-h-11 items-center underline">Return to catalog</Link>
-            ) : <RetryQuestion key={room.error.retryAt ?? 0} retryAt={room.error.retryAt ?? 0} onRetry={send} />}
+            ) : <RetryButton key={room.error.retryAt ?? 0} retryAt={room.error.retryAt ?? 0} onRetry={send} />}
           </section>
         )}
         {ready && (

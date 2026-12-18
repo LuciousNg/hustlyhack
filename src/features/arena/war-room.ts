@@ -1,3 +1,4 @@
+import { retryAfterDeadline } from "./retry-after";
 import { ERROR_STATUS, LIMITS, TURN_PERSONAS, type AiMode, type ApiErrorCode, type QuestionRequest, type QuestionResponse } from "@/contracts/arena-api";
 import { validateApiErrorResponse, validateQuestionRequest, validateQuestionResponse } from "@/contracts/arena-validation";
 import type { Challenge, JudgeQuestion, WarRoomTurn } from "@/types/arena";
@@ -74,11 +75,7 @@ export async function requestQuestion(
       body: JSON.stringify(valid.value), signal, cache: "no-store",
     });
     requestId = response.headers.get("X-Request-ID")?.slice(0, 128) ?? null;
-    const header = response.headers.get("Retry-After")?.trim();
-    if ((response.status === 429 || response.status === 503) && header) {
-      const until = /^\d+$/.test(header) ? Date.now() + Number(header) * 1000 : Date.parse(header);
-      if (Number.isSafeInteger(until) && until > Date.now()) retryAt = until;
-    }
+    retryAt = retryAfterDeadline(response);
     if (response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
       return fail(`The service returned a non-JSON response (HTTP ${response.status}). Please try again.`);
     }

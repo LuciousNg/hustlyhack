@@ -19,7 +19,7 @@ function render(value: unknown) {
   assert.ok(result.ok);
   return renderToStaticMarkup(
     <ArenaThemeProvider>
-      <VerdictView challenge={challenge} response={result.value} turns={snapshot.turns} onRetry={() => {}} />
+      <VerdictView challenge={challenge} response={result.value} submission={snapshot.submission} turns={snapshot.turns} onRetry={() => {}} />
     </ArenaThemeProvider>,
   );
 }
@@ -45,14 +45,14 @@ test("renders a validated total and joins shuffled scores to rubric names, weigh
   assert.ok(html.includes(answer));
   assert.match(html, /Specific metric/);
   assert.match(html, /No threshold/);
-  assert.match(html, /AI-assisted practice feedback, not an official contest result/);
+  assert.match(html, /AI-assisted practice, not an official contest result/);
   assert.match(html, /War Room Transcript Highlights/);
   assert.match(html, /Improve &amp; Retry/);
 });
 
 test("mock placeholder and missing evidence stay explicit with empty strengths and gaps", () => {
   const html = render(example.response);
-  assert.match(html, /Simulated AI \(Mock\)/);
+  assert.match(html, /Simulated AI/);
   assert.match(html, /0 \/ 100/);
   assert.match(html, /Your work was not graded/);
   assert.match(html, /low confidence/);
@@ -71,7 +71,7 @@ test("mock placeholder and missing evidence stay explicit with empty strengths a
 test("error offers retry and loading replaces the request button", () => {
   const panel = (loading: boolean, error?: string) => renderToStaticMarkup(
     <ArenaThemeProvider>
-      <VerdictRequestPanel loading={loading} error={error} onRequest={() => {}} />
+      <VerdictRequestPanel loading={loading} error={error ? { ok: false, message: error } : undefined} onRequest={() => {}} />
     </ArenaThemeProvider>,
   );
   assert.match(panel(false), /Get Final Verdict/);
@@ -89,8 +89,8 @@ test("rejects mismatched totals, invented evidence and mode changes, then retrie
   const invented = structuredClone(example.response);
   invented.verdict.highlights[0].quote = "Fabricated";
   const replies = [
-    new Response(null, { status: 504 }),
-    new Response(null, { status: 429, headers: { "Retry-After": "10" } }),
+    Response.json({ error: { code: "AI_TIMEOUT", message: "Timeout" } }, { status: 504 }),
+    Response.json({ error: { code: "RATE_LIMITED", message: "Busy", retryAfterSeconds: 5 } }, { status: 429, headers: { "Retry-After": "10", "X-Request-ID": "busy-123" } }),
     Response.json(wrongScore), Response.json(invented), Response.json({ ...example.response, mode: "live" }),
     Response.json(example.response),
   ];
@@ -100,12 +100,34 @@ test("rejects mismatched totals, invented evidence and mode changes, then retrie
     return replies.shift();
   });
   const run = () => requestVerdict(snapshot, challenge, "mock", new AbortController().signal);
-  for (const reason of [/too long/, /10 seconds/, /verified/, /verified/, /mode changed/]) {
+  for (const reason of [/too long/, /limit reached.*busy-123/, /verified/, /verified/, /mode changed/]) {
     const result = await run();
     assert.ok(!result.ok);
     assert.match(result.message, reason);
+    if (result.message.includes("busy-123")) assert.ok(result.retryAt! > Date.now() + 9000);
   }
   assert.ok((await run()).ok);
   assert.equal(calls.length, 6);
   for (const call of calls) assert.deepEqual(call, ["/api/arena/verdict", "POST", snapshot]);
+});
+
+test("only validated JSON on HTTP 200 can complete an active request", async t => {
+  const responses = [
+    Response.json(example.response, { status: 201 }),
+    new Response(JSON.stringify(example.response), { headers: { "Content-Type": "text/html" } }),
+    Response.json({ error: { code: "AI_TIMEOUT", message: "test" } }, { status: 500 }),
+    Response.json({ ...example.response, sessionId: "different" }),
+    Response.json(example.response),
+  ];
+  const fetch = t.mock.method(globalThis, "fetch", async () => responses.shift()!);
+  const controller = new AbortController();
+  const early = { ...snapshot, turns: snapshot.turns.slice(0, 3) };
+  assert.equal((await requestVerdict(early, challenge, "mock", controller.signal)).ok, false);
+  assert.equal(fetch.mock.callCount(), 0);
+  for (const message of [/HTTP 201/, /non-JSON/, /HTTP 500/, /verified/, /too long/]) {
+    if (responses.length === 1) controller.abort(new DOMException("deadline", "TimeoutError"));
+    const result = await requestVerdict(snapshot, challenge, "mock", controller.signal);
+    assert.ok(!result.ok);
+    assert.match(result.message, message);
+  }
 });

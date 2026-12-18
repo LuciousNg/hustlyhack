@@ -210,8 +210,8 @@ function WorkspaceBody({ challenge }: Props) {
     previous.current = session?.state;
   }, [session?.state]);
 
-  if (session?.state === "completed" && challenge.serverChallenge && response) {
-    return <VerdictView challenge={challenge.serverChallenge} response={response} turns={session.turns}
+  if (session?.state === "completed" && challenge.serverChallenge && response && session.submission !== null) {
+    return <VerdictView challenge={challenge.serverChallenge} response={response} submission={session.submission} turns={session.turns}
       onRetry={restart} />;
   }
 
