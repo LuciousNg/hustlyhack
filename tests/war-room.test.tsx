@@ -50,30 +50,59 @@ const addAnswer = (input: QuestionRequest, question: JudgeQuestion, answer: stri
   ...input, turns: [...input.turns, { question, answer }],
 });
 
-test("each War Room prompt gives its persona a distinct objective and uses previous topics without a classifier", async () => {
+test("War Room prompts specialize by turn while preserving the required evidence links", async () => {
   let request = initial;
   const challenge = catalog.find(({ id }) => id === initial.challengeId)!;
   const objectives = [
-    /target users, expected value or resource feasibility/,
-    /unsupported claim in answer 1.*advances question 1/,
-    /risk, data gap, metric, assumption or alternative the first two questions left underexplored/,
-    /concrete implementation choice suited to the challenge.*edge case, data, testing or failure recovery/,
+    /user needs, value, feasibility or resources/,
+    /assumption, contradiction or unsupported claim in answer 1.*evidence or a concrete test that advances question 1/,
+    /untested assumption, metric, data gap, risk or alternative.*Avoid rephrasing resource concerns/,
+    /concrete implementation decision about data flow, conflicts, consistency, failures, tests or edge cases.*how a specific case would work or be tested/,
   ];
   for (const [index, objective] of objectives.entries()) {
     const { systemInstructions, input } = buildQuestionPrompt(challenge, request);
     assert.match(systemInstructions, new RegExp(`Practice judge ${TURN_PERSONAS[index]}`));
     assert.match(systemInstructions, objective);
+    assert.match(systemInstructions, /one focused question grounded in the quote/);
+    assert.match(systemInstructions, /contiguous verbatim quote occurring once in its source.*Omit start and end/);
     if (index > 0) {
-      assert.match(systemInstructions, /Review topics in previousTurns.*Avoid rephrasing.*new line of inquiry/);
+      assert.match(systemInstructions, /Cite the latest answer. evidence.source="answer"/);
       assert.match(systemInstructions, new RegExp(`evidence.turn=followUpToTurn=${index}`));
+    } else {
+      assert.match(systemInstructions, /evidence.source="submission".*Omit evidence.turn and followUpToTurn/);
     }
-    if (index === 3) assert.match(systemInstructions, /Revisit time or staffing only for a new technical consequence/);
+    if (index > 1) {
+      assert.match(systemInstructions, /submission and previousTurns to find a new implication of the quoted claim that prior questions left open/);
+    } else {
+      assert.doesNotMatch(systemInstructions, /new implication of the quoted claim/);
+    }
     assert.deepEqual(JSON.parse(input).previousTurns, request.turns.map(({ question, answer }) => ({ question: question.question, answer })));
     if (index < 3) {
       const { question } = await success(await handleQuestion(post(request), useMock), request);
       request = addAnswer(request, question, `Synthetic answer ${index + 1} states a different assumption.`);
     }
   }
+});
+
+test("a technical question can probe a new implication while citing the latest answer at exact UTF-16 offsets", async () => {
+  const answers = ["We can spare one volunteer hour.", "A volunteer can resolve schedule disputes.", "📅 We use a shared sheet to log requests."];
+  let request = initial;
+  for (const answer of answers) {
+    const { question } = await success(await handleQuestion(post(request), useMock), request);
+    request = addAnswer(request, question, answer);
+  }
+  const quote = "a shared sheet";
+  const { question } = await success(await handleQuestion(post(request), (fixture) => createAiProvider({
+    env: { AI_MODE: "mock" },
+    mock: { output: {
+      ...fixture(),
+      question: "How would the shared sheet handle two simultaneous edits to the same booking?",
+      evidence: { source: "answer", turn: 3, quote },
+    } },
+  })), request);
+  assert.equal(question.persona, "technical_judge");
+  assert.equal(question.followUpToTurn, 3);
+  assert.deepEqual(question.evidence, { source: "answer", turn: 3, quote, start: 10, end: 24 });
 });
 
 test("first mock question is deterministic and grounded in the submitted text", async () => {

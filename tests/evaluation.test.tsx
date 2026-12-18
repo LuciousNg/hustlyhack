@@ -82,7 +82,7 @@ test("evaluates a complete session with canonical anchors, one reasoning request
       assert.equal(body.reasoning_effort, "medium");
       assert.equal(body.max_completion_tokens, 3072);
       assert.doesNotMatch(body.messages[0].content, /PRIVATE STUDENT TEXT/);
-      assert.match(body.messages[0].content, /omit those and all weights/);
+      assert.match(body.messages[0].content, /Omit totalScore, notice and weights/);
       const input = JSON.parse(JSON.parse(body.messages[1].content).input);
       assert.deepEqual(input.rubric, challenge.rubric);
       assert.deepEqual(input.brief.expectedOutput, challenge.expectedOutput);
@@ -103,13 +103,13 @@ test("evaluates a complete session with canonical anchors, one reasoning request
   assert.ok(validateVerdictResponse(result.value, modified, catalog).ok);
 });
 
-test("verdict prompt asks for partial evidence across the full transcript and accepts a later clarification in one call", async () => {
+test("verdict prompt distinguishes proposed evidence, operational thresholds and success gaps across the full transcript in one call", async () => {
   const metric = "Track conflicts per 100 bookings.";
   const cutoff = "Pause intake if five conflicts remain unresolved.";
   const snapshot = {
     ...request,
     submission: `${request.submission} ${metric}`,
-    turns: request.turns.map((entry, index) => index === 3 ? { ...entry, answer: `${entry.answer} ${cutoff}` } : entry),
+    turns: request.turns.map((entry, index) => index === 3 ? { ...entry, answer: `${entry.answer} 📋 ${cutoff}` } : entry),
   };
   const draft = draftFor(snapshot);
   const references: EvidenceDraft[] = [
@@ -118,9 +118,10 @@ test("verdict prompt asks for partial evidence across the full transcript and ac
   ];
   draft.criteria[2] = {
     ...draft.criteria[2],
-    rationale: "The proposal names a conflict metric and the fourth answer proposes a pause threshold. A measured baseline and success target are still missing.",
+    rationale: "The proposal names a conflict metric and the fourth answer gives an operational pause threshold. A success threshold and measured baseline are missing.",
     evidence: { kind: "observed", references },
   };
+  draft.actions[2].action = "Set a success threshold for conflicts per 100 bookings while retaining the operational pause rule.";
   let calls = 0;
   const outcome = await evaluateSession(snapshot, "examining", () => createAiProvider({
     env: liveEnv,
@@ -128,13 +129,13 @@ test("verdict prompt asks for partial evidence across the full transcript and ac
       calls++;
       const { messages } = JSON.parse(String(init?.body));
       const instructions = messages[0].content;
-      assert.match(instructions, /each criterion independently.*description and score anchors.*submission and every answer, including late clarifications/);
-      assert.match(instructions, /absent, partial, contradictory or unverified, and sufficient support/);
-      assert.match(instructions, /named metric, proposed thresholds and actual measurements/);
-      assert.match(instructions, /rationale explaining what supports the chosen anchor and what is still missing/);
+      assert.match(instructions, /each criterion.*description and score anchors.*submission and every answer/);
+      assert.match(instructions, /Explain the anchor using what was demonstrated or proposed and any missing, unverified or conflicting details/);
+      assert.match(instructions, /whether proposed metrics are defined/);
+      assert.match(instructions, /Distinguish operational thresholds, success thresholds, stop\/continue rules and actual measurements/);
       assert.match(instructions, /observed.*including partial.*missing.*only if no relevant evidence exists/);
-      assert.match(instructions, /verifiedReferences are hints; look beyond them/);
-      assert.match(instructions, /actions addressing actual gaps/);
+      assert.match(instructions, /Look beyond verifiedReferences for late or partial evidence/);
+      assert.match(instructions, /Build on existing work to close specific gaps/);
       const input = JSON.parse(JSON.parse(messages[1].content).input);
       assert.deepEqual(input.rubric, challenge.rubric);
       assert.equal(input.submission, snapshot.submission);
@@ -148,7 +149,11 @@ test("verdict prompt asks for partial evidence across the full transcript and ac
   assert.equal(calls, 1);
   assert.ok(outcome.ok && validateVerdictResponse(outcome.value, snapshot, catalog).ok);
   assert.equal(outcome.value.verdict.totalScore, 57);
-  const { evidence } = outcome.value.verdict.criteria[2];
+  assert.equal(outcome.value.verdict.notice, PRACTICE_NOTICE);
+  assert.deepEqual(outcome.value.verdict.actions, draft.actions);
+  const { evidence, score, rationale } = outcome.value.verdict.criteria[2];
+  assert.equal(score, draft.criteria[2].score);
+  assert.equal(rationale, draft.criteria[2].rationale);
   assert.ok(evidence.kind === "observed");
   assert.deepEqual(evidence.references.map(evidenceDraft), references);
   const [proposal, clarification] = evidence.references;
