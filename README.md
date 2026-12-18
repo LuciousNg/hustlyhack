@@ -14,9 +14,17 @@ BE-07 adds process-local request limits, bounded AI concurrency and short duplic
 
 **Backend readiness:** the local production server supports mock integration and has completed controlled live War Room and Final Verdict benchmarks. Hosted private access and public deployment require verification on the intended host. Final Verdict is AI-assisted practice feedback and may omit relevant transcript evidence. Official contest results come from the organizers. [Frontend handoff](./docs/backend-handoff.md) · [Deployment readiness](./docs/deployment.md)
 
-Vercel is the selected host. Both Arena POSTs declare a 120-second Node.js Function duration. Use a protected mock Preview for hosted verification. Anonymous public live remains blocked pending deployed WAF rules, a shared attempt and concurrency budget, and verified provider limits. [Vercel deployment guide](./docs/vercel-deployment.md)
+Vercel is the selected host. Both Arena POSTs declare a 120-second Node.js Function duration. Use a protected mock Preview for hosted verification. Hosted live requires the shared Redis REST admission and provider attempt budgets. Public live remains blocked pending real-store, WAF and provider quota verification. [Vercel deployment guide](./docs/vercel-deployment.md)
 
 The proposed Hustlyspace integration uses an anonymous deep link to Arena and a return link to the public competition page. Shared helpers validate the navigation metadata and select from the existing challenge catalog. Frontend wiring and host approval remain pending. [Hustlyspace integration contract](./docs/hustlyspace-integration.md)
+
+## Product highlights
+
+- A four-turn AI War Room tests a proposal through Investor, Skeptic and Technical Judge perspectives. Follow-up uses the participant's answer as evidence.
+- Final Verdict links rubric feedback and improvement actions to quoted evidence with verified UTF-16 offsets. The app computes the weighted total from the canonical rubric.
+- The Gemini Native adapter supports explicit mock and live modes. Shared budgets count each outbound provider call, including retries, while local controls bound concurrency and duplicate requests.
+
+See the [product strengths and supporting evidence](./docs/product-strengths.md) for HACK@HUSTLY rubric alignment, local benchmark history and the limits of the current MVP.
 
 ## Problem
 
@@ -144,7 +152,8 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   │   ├── provider.ts
 │   │   │   ├── provider-error.ts
 │   │   │   ├── provider-response.ts
-│   │   │   └── retry-policy.ts
+│   │   │   ├── retry-policy.ts
+│   │   │   └── shared-protection.ts
 │   │   ├── challenge-repository.ts
 │   │   ├── evaluation/
 │   │   │   ├── engine.ts
@@ -168,6 +177,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   ├── ai-output-diagnostics.test.tsx
 │   ├── ai-provider.test.tsx
 │   ├── ai-retry.test.tsx
+│   ├── ai-shared-protection.test.tsx
 │   ├── ai-timeout.test.tsx
 │   ├── anthropic-provider.test.tsx
 │   ├── arena-contracts.test.tsx
@@ -193,6 +203,7 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
     ├── evaluation.md
     ├── HACK@HUSTLY-Booklet.pdf
     ├── hustlyspace-integration.md
+    ├── product-strengths.md
     ├── PRODUCT PROPOSAL_ HUSTLY SHADOW-ARENA.md
     ├── security.md
     ├── vercel-deployment.md
@@ -299,7 +310,7 @@ npm run start
 
 After each production build, `npm run test:e2e` checks the four product API routes and health over HTTP on isolated loopback servers in mock mode. For a manual local production check, set `AI_MODE=mock`, run `npm run build` and `npm run start -- --hostname 127.0.0.1`, then request `GET /api/health`. It returns `{"status":"ok"}` when the app serves requests. Model availability is checked separately in an approved live run. [Backend testing guide](./docs/backend-testing.md)
 
-For hosted demos, require access control at the hosting or ingress boundary and restrict direct origin access. The Arena request, concurrency, duplicate and generation limits are process-local. The generation allowance counts retries, resets at restart, and is independent across replicas. Review trusted ingress limits and provider quotas before enabling hosted live traffic. [Deployment readiness](./docs/deployment.md)
+For hosted demos, require access control at the hosting or ingress boundary and restrict direct origin access. Shared Redis counters cap Arena admissions and provider attempts across instances. Concurrency, duplicate suppression and the additional local budget remain process-local. Verify the shared store, trusted ingress limits and provider quotas before enabling hosted live traffic. [Deployment readiness](./docs/deployment.md)
 
 Manual check: open `/`, follow **Open Arena**, verify the empty state, follow **Return home**, and repeat through header links. Tab from the top to verify **Skip to content** and visible link focus. Check a narrow viewport for wrapping and overflow. Public deployment and provider spend controls remain later work.
 
