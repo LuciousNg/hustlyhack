@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" fill="none" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="light" x1="0" y1="850" x2="1400" y2="180" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#25477e" stop-opacity="0"/>
+      <stop offset=".32" stop-color="#397fc8"/>
+      <stop offset=".45" stop-color="#bdeaff"/>
+      <stop offset=".6" stop-color="#387edc"/>
+      <stop offset=".84" stop-color="#81c7ff"/>
+      <stop offset="1" stop-color="#17346f"/>
+    </linearGradient>
+    <linearGradient id="fall" x2="0" y2="1">
+      <stop stop-color="#579de9"/>
+      <stop offset=".5" stop-color="#193d71"/>
+      <stop offset="1" stop-color="#05070b" stop-opacity="0"/>
+    </linearGradient>
+    <path id="crest" d="M-80 733C240 626 400 905 700 718S990 10 1390 240Q1510 310 1660 210"/>
+    <filter id="bloom" x="-30%" y="-50%" width="160%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
+    <filter id="soft" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <path d="M-80 733C240 626 400 905 700 718S990 10 1390 240Q1510 310 1660 210V1050H-80Z" fill="url(#fall)" opacity=".48"/>
+  <g stroke="url(#light)">
+    <use href="#crest" stroke-width="78" opacity=".5" filter="url(#bloom)"/>
+    <use href="#crest" stroke-width="13" opacity=".65" filter="url(#soft)"/>
+    <use href="#crest" stroke-width="3"/>
+    <use href="#crest" transform="translate(0 -8)" opacity=".62"/>
+    <use href="#crest" transform="translate(0 17)" opacity=".72"/>
+    <path d="M-60 655C218 650 415 947 728 680S1040 -66 1370 175Q1530 293 1660 176" stroke-width="26" opacity=".32" filter="url(#soft)"/>
+    <path d="M-60 655C218 650 415 947 728 680S1040 -66 1370 175Q1530 293 1660 176" opacity=".65"/>
+    <path d="M-60 660C218 650 415 937 728 680S1040 -50 1370 181Q1530 293 1660 176" opacity=".38"/>
+    <path d="M-80 796C286 617 397 884 721 745S995 115 1390 254Q1510 308 1660 248" stroke-width="8" filter="url(#soft)" opacity=".43"/>
+    <path d="M-80 796C286 617 397 884 721 745S995 115 1390 254Q1510 308 1660 248" opacity=".66"/>
+    <path d="M-80 850C325 860 496 614 820 792S1340 975 1700 401" stroke-width="58" filter="url(#bloom)" opacity=".45"/>
+    <path d="M-80 850C325 860 496 614 820 792S1340 975 1700 401" stroke-width="2" opacity=".85"/>
+    <path d="M-80 871C325 868 490 586 820 790S1340 980 1700 330" opacity=".55"/>
+  </g>
+</svg>
