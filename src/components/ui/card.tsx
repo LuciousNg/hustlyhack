@@ -25,7 +25,7 @@ export function Card({
     <AstryxCard
       elevation={elevation}
       className={`${surfaceClass} ${className ?? ""}`.trim()}
-      data-refract="1"
+      data-refract="rim"
       data-refract-bezel-width="0.035"
       data-refract-bezel-depth="0.055"
       data-refract-aberration="0.18"
