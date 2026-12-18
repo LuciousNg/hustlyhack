@@ -16,7 +16,12 @@
     "test:e2e": "node --import tsx --test tests/e2e/backend.test.ts"
   },
   "dependencies": {
+    "@astryxdesign/cli": "^0.7.27",
+    "@astryxdesign/core": "^0.7.27",
+    "@astryxdesign/theme-neutral": "^0.7.27",
+    "@stylexjs/stylex": "^0.19.2",
     "next": "16.5.2",
+    "puppeteer-core": "^26.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
