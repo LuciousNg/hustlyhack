@@ -5,5 +5,5 @@ import { handleVerdict } from "./handler";
 export const runtime = "nodejs";
 
 export function POST(request: Request) {
-  return protectArenaRequest("verdict", (generate) => handleVerdict(request, evaluatePracticeSession, generate));
+  return protectArenaRequest("verdict", (generate, requestId) => handleVerdict(request, evaluatePracticeSession, generate, requestId));
 }

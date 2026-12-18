@@ -80,6 +80,7 @@ test("Google retries 503 once using the same request and records success or fina
     assert.equal(metric.model, enabled.AI_MODEL_FAST);
     assert.equal(metric.purpose, "fast");
     assert.equal(metric.attemptCount, 2);
+    assert.equal(metric.retryCount, 1);
     assert.deepEqual(metric.attempts.map(({ attempt, upstreamStatus }: { attempt: number; upstreamStatus: number }) =>
       [attempt, upstreamStatus]), [[1, 503], [2, succeeds ? 200 : 503]]);
     assert.ok(metric.attempts.every(({ remainingMs }: { remainingMs: number }) => remainingMs >= 0));

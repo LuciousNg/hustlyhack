@@ -63,6 +63,13 @@ function assertEvidence(evidence: EvidenceReference, input: QuestionRequest) {
   assert.equal(source.slice(evidence.start, evidence.end), evidence.quote);
 }
 
+test("production health serves a minimal uncached liveness response without AI credentials", suite, async (t) => {
+  const request = await startMockServer(t);
+  const response = await request("/api/health");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(await json(response, 200, "health"), { status: "ok" });
+});
+
 test("production mock HTTP completes catalog, four War Room turns and the scored verdict", suite, async (t) => {
   const request = await startMockServer(t);
   const listed = await json(await request("/api/challenges"), 200, "challenge list");

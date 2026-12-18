@@ -12,7 +12,7 @@ BE-01 defines the shared domain types, validators and API contracts. BE-02 serve
 
 BE-07 adds process-local request limits, bounded AI concurrency and short duplicate suppression to both Arena POST routes. See the [security configuration and public deployment requirements](./docs/security.md).
 
-**Backend readiness:** mock integration is ready. Live AI and public deployment still need verification. Use the handoff for v1 API examples and the deployment guide for environment profiles and release checks. [Frontend handoff](./docs/backend-handoff.md) · [Deployment readiness](./docs/deployment.md)
+**Backend readiness:** the local production server supports mock integration and has completed controlled live War Room and Final Verdict benchmarks. Hosted private access and public deployment require verification on the intended host. Final Verdict is AI-assisted practice feedback and may omit relevant transcript evidence. Official contest results come from the organizers. [Frontend handoff](./docs/backend-handoff.md) · [Deployment readiness](./docs/deployment.md)
 
 ## Problem
 
@@ -112,10 +112,11 @@ The current checkout is `hustlyhack/`. Git internals, installed `node_modules/`,
 │   │   │   │   └── verdict/
 │   │   │   │       ├── handler.ts
 │   │   │   │       └── route.ts
-│   │   │   └── challenges/
-│   │   │       ├── [id]/route.ts
-│   │   │       ├── errors.ts
-│   │   │       └── route.ts
+│   │   │   ├── challenges/
+│   │   │   │   ├── [id]/route.ts
+│   │   │   │   ├── errors.ts
+│   │   │   │   └── route.ts
+│   │   │   └── health/route.ts
 │   │   └── arena/
 │   │       ├── .gitkeep
 │   │       └── page.tsx
@@ -287,7 +288,9 @@ npm run start
 
 `npm test` uses Node's test runner with `tsx`. Shell smoke tests render through React DOM Server. Backend tests cover contracts, challenge routes, War Room turns, rubric scoring and verdict responses. The verdict integration suite completes four mock turns and separately verifies a nonzero weighted total using a stubbed provider transport. Live evaluation quality requires a separate smoke test with synthetic inputs and controlled cost.
 
-After each production build, `npm run test:e2e` checks all four Backend routes over HTTP on isolated loopback servers in mock mode. The [Backend testing guide](./docs/backend-testing.md) includes a PowerShell walkthrough, failure coverage and Frontend integration requirements.
+After each production build, `npm run test:e2e` checks the four product API routes and health over HTTP on isolated loopback servers in mock mode. For a manual local production check, set `AI_MODE=mock`, run `npm run build` and `npm run start -- --hostname 127.0.0.1`, then request `GET /api/health`. It returns `{"status":"ok"}` when the app serves requests. Model availability is checked separately in an approved live run. [Backend testing guide](./docs/backend-testing.md)
+
+For hosted demos, require access control at the hosting or ingress boundary and restrict direct origin access. The Arena request, concurrency, duplicate and generation limits are process-local. The generation allowance counts retries, resets at restart, and is independent across replicas. Review trusted ingress limits and provider quotas before enabling hosted live traffic. [Deployment readiness](./docs/deployment.md)
 
 Manual check: open `/`, follow **Open Arena**, verify the empty state, follow **Return home**, and repeat through header links. Tab from the top to verify **Skip to content** and visible link focus. Check a narrow viewport for wrapping and overflow. Public deployment and provider spend controls remain later work.
 

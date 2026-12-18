@@ -38,7 +38,7 @@ The transcript validator checks the ID, canonical challenge and rubric, order, p
 
 The provider key is read on the server from `AI_API_KEY`. `.env.example` carries an empty key and `.env.local` remains Git-ignored. For hosting, set credentials with the platform's server-side secret mechanism. The adapter sends credentials only to the configured HTTPS endpoint and rejects redirects. AI responses use `Cache-Control: no-store`.
 
-Each handled POST has a server-generated `X-Request-ID`. Server logs record that ID, the endpoint, status, local limit reason, sanitized provider error code and elapsed generation time. Generation time includes prompt creation, provider response and validation. War Room timing also records its provider stage separately. The log fields are an allowlist of operational metadata. They exclude keys, headers, fingerprints, full prompts, submissions, transcript and raw provider responses.
+Each handled Arena POST has a server-generated `X-Request-ID` shared by route, handler and provider events. The route records endpoint, status, public error code, local limit reason, total processing time and generation time when applicable. Provider events record attempts and retry count. War Room timing also records its provider stage separately. These events omit keys, headers, fingerprints, prompts, submissions, transcripts and raw provider responses.
 
 ## Before public deployment
 

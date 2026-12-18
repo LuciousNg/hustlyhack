@@ -41,9 +41,9 @@ export async function handleQuestion(
   request: Request,
   makeProvider: QuestionProviderFactory,
   generate: GenerateArenaResponse = runGeneration,
+  requestId: string = randomUUID(),
 ): Promise<Response> {
   const started = performance.now();
-  const requestId = randomUUID();
   const timing: QuestionPerformance = {};
   let requestValidationMs: number | undefined;
   let response: Response;
