@@ -8,7 +8,7 @@ Shadow-Arena là đấu trường tổng duyệt cuộc thi dành cho sinh viên
 
 | Tính năng | Trạng thái |
 | --- | --- |
-| Thư viện và chi tiết challenge | API cung cấp đề mô phỏng, nguồn và rubric. Giao diện catalog và trang chi tiết chưa nối API. |
+| Thư viện và chi tiết challenge | Catalog và trang chi tiết đọc và xác thực dữ liệu API v1, hiển thị nguồn, quyền sử dụng và rubric theo từng mức điểm. |
 | Solo Sprint | Contract có trạng thái phiên, thời gian và bài làm. Giao diện hẹn giờ, soạn và nộp bài đang chờ triển khai. |
 | AI War Room | Backend có bốn lượt với Investor, Investor hỏi tiếp, Skeptic và Technical Judge. |
 | Final Verdict theo rubric | Backend trả điểm theo tiêu chí, dẫn chứng và hành động cải thiện. Resolver xác minh trích dẫn, xác định UTF-16 offsets và tổng điểm được tính bằng code theo trọng số. |

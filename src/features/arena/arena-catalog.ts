@@ -1,6 +1,6 @@
 import { getChallengeRepository } from "@/lib/challenge-repository";
 import type { Challenge } from "@/types/arena";
-import { getChallengeById, listChallenges } from "./challenges";
+import { getChallengeById } from "./challenges";
 import type { ChallengeDetail, ChallengeSummary } from "./types";
 
 // Only server pages load the repository. The original practice prompts remain
@@ -15,11 +15,6 @@ function describe(challenge: Challenge): ChallengeSummary {
     sourceLabel: source.title,
     hasWarRoom: true,
   };
-}
-
-export function arenaCatalog() {
-  const server = getChallengeRepository().listChallenges().map(describe);
-  return [...server, ...listChallenges().filter(item => !server.some(other => item.id === other.id))];
 }
 
 export function arenaChallenge(id: string): ChallengeDetail | null {

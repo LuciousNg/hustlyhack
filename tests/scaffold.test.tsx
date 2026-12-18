@@ -28,12 +28,10 @@ test("sample judge tabs link to their panels and use the booking rubric", () => 
   assert.match(html, /Feasibility and safeguards[^]*35% weight/);
 });
 
-test("Arena distinguishes War Room and sprint-only challenges", () => {
+test("Arena announces loading while retrieving the API catalog", () => {
   const html = renderToStaticMarkup(<ArenaPage />);
   assert.match(html, /<h1\b[^>]*>Arena<\/h1>/);
-  assert.match(html, /Campus Surplus Meal Redistribution/);
-  assert.match(html, /Campus Room Booking Pilot/);
-  assert.match(html, /Sprint only/);
+  assert.match(html, /role="status"[^]*Loading catalog/);
   assert.match(html, /href="\/"/);
 });
 

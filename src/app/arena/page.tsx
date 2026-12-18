@@ -1,20 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui";
-import { ChallengeCatalog } from "@/features/arena/challenge-catalog";
-import { arenaCatalog } from "@/features/arena/arena-catalog";
+import { ChallengeResource } from "@/features/arena/challenge-resource";
 
 export const metadata: Metadata = { title: "Arena" };
 
 export default function ArenaPage() {
-  const challenges = arenaCatalog();
-
   return (
     <section aria-labelledby="arena-heading" className="space-y-8">
       <header className="max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <Badge label="Practice Catalog" tone="info" />
-          <Badge label="Synthetic & Public Materials" tone="neutral" />
         </div>
         <h1
           id="arena-heading"
@@ -25,12 +21,9 @@ export default function ArenaPage() {
         <p className="text-lg leading-relaxed text-[var(--arena-text-secondary)]">
           Choose a challenge to inspect its brief, constraints, and weighted rubric.
         </p>
-        <p className="text-sm text-[var(--arena-text-secondary)]">
-          Choose a challenge marked War Room to defend your submission. Sprint-only prompts stay in your browser.
-        </p>
       </header>
 
-      <ChallengeCatalog challenges={challenges} />
+      <ChallengeResource />
 
       <div>
         <Link

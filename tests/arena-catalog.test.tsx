@@ -1,3 +1,5 @@
+import { challengeFixtures } from "../src/data/challenges";
+import { requestChallenges } from "../src/features/arena/challenge-request";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -8,7 +10,6 @@ import { ChallengeDetailView } from "../src/features/arena/challenge-detail-view
 import { SprintWorkspace } from "../src/features/arena/sprint-workspace";
 import {
   getChallengeById,
-  getProvenanceMeta,
   getRubricTotalWeight,
   listChallenges,
 } from "../src/features/arena/challenges";
@@ -48,49 +49,66 @@ test("listChallenges filters by domain and difficulty and returns empty when unm
   assert.equal(unmatched.length, 0);
 });
 
-test("ChallengeCatalog renders provenance labels, duration, and empty state", () => {
-  const challenges = listChallenges();
-  const html = renderToStaticMarkup(
-    <ArenaThemeProvider>
-      <ChallengeCatalog challenges={challenges} />
-    </ArenaThemeProvider>,
-  );
-
-  assert.match(html, /AI-generated Simulation/);
-  assert.match(html, /Public Material/);
-  assert.match(html, /30 min sprint/);
-  assert.match(html, /href="\/arena\/campus-meal-rescue"/);
-
-  const emptyHtml = renderToStaticMarkup(
-    <ArenaThemeProvider>
-      <ChallengeCatalog challenges={[]} />
-    </ArenaThemeProvider>,
-  );
-  assert.match(emptyHtml, /No challenges match these filters/);
-  assert.match(emptyHtml, /Clear filters/);
+test("catalog and detail expose the canonical brief, source and scoring anchors", () => {
+  const challenge = challengeFixtures[0];
+  for (const view of [
+    <ChallengeCatalog key="catalog" challenges={[challenge]} onReload={() => {}} />,
+    <ChallengeDetailView key="detail" challenge={challenge} />,
+  ]) {
+    const html = renderToStaticMarkup(<ArenaThemeProvider>{view}</ArenaThemeProvider>);
+    for (const field of [challenge.title, challenge.context, ...challenge.expectedOutput,
+      ...challenge.constraints, challenge.source.title, challenge.source.rightsNote,
+      challenge.rubric.status, ...challenge.rubric.criteria.flatMap(c => [
+        c.name, c.description, c.weight + "%", ...c.levels.map(level => level.description),
+      ])]) assert.ok(html.includes(field), field);
+    assert.ok(html.includes('/arena/' + challenge.id));
+  }
 });
 
-test("ChallengeDetailView renders brief, constraints, weighted rubric, and Start Solo Sprint CTA", () => {
-  const challenge = getChallengeById("campus-meal-rescue");
-  assert.ok(challenge);
-  const provenance = getProvenanceMeta(challenge.provenance);
+test("empty API catalog offers refresh", () => {
+  const html = renderToStaticMarkup(<ArenaThemeProvider><ChallengeCatalog challenges={[]} onReload={() => {}} /></ArenaThemeProvider>);
+  assert.match(html, /No challenges available/);
+  assert.match(html, /Refresh catalog/);
+  assert.doesNotMatch(html, /Clear filters/);
+});
 
-  const html = renderToStaticMarkup(
-    <ArenaThemeProvider>
-      <ChallengeDetailView challenge={challenge} />
-    </ArenaThemeProvider>,
-  );
+test("both GET routes validate their responses, including the requested identity", async t => {
+  const challenge = challengeFixtures[0];
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ challenges: [] }));
+  assert.deepEqual(await requestChallenges(), { kind: "catalog", challenges: [] });
+  assert.equal(fetch.mock.calls[0].arguments[0], "/api/challenges");
+  fetch.mock.mockImplementation(async () => Response.json({ challenge }));
+  assert.deepEqual(await requestChallenges(challenge.id), { kind: "detail", challenge });
+  assert.equal(fetch.mock.calls[1].arguments[0], "/api/challenges/" + challenge.id);
+  assert.equal((await requestChallenges("another-id")).kind, "error");
+  assert.equal((await requestChallenges()).kind, "error");
+});
 
-  assert.match(html, /Campus Surplus Meal Redistribution/);
-  assert.match(html, new RegExp(provenance.label));
-  assert.match(html, /Challenge Brief/);
-  assert.match(html, /Expected Output/);
-  assert.match(html, /Constraints/);
-  assert.match(html, /Evaluation Rubric/);
-  assert.match(html, /Reference Rubric/);
-  assert.match(html, /100%/);
-  assert.match(html, /Start Solo Sprint/);
-  assert.ok(html.includes('href="/arena/campus-meal-rescue/sprint"'));
+test("bad IDs, HTTP errors, malformed bodies and network failures have recoverable states", async t => {
+  const fetch = t.mock.method(globalThis, "fetch");
+  assert.equal((await requestChallenges("../")).kind, "error");
+  assert.equal(fetch.mock.callCount(), 0);
+  for (const [status, code, title] of [
+    [400, "VALIDATION_ERROR", "Invalid challenge request"],
+    [404, "CHALLENGE_NOT_FOUND", "Challenge not found"],
+    [500, "INTERNAL_ERROR", "Challenge data temporarily unavailable"],
+    [500, "CHALLENGE_NOT_FOUND", "Unexpected challenge response"],
+    [404, "UNKNOWN", "Unexpected challenge response"],
+  ] as const) {
+    fetch.mock.mockImplementation(async () => Response.json({ error: { code, message: "Test" } }, { status }));
+    const result = await requestChallenges("missing");
+    assert.ok(result.kind === "error");
+    assert.equal(result.title, title);
+  }
+  const html = new Response("<html/>", { headers: { "content-type": "text/html" } });
+  const json = t.mock.method(html, "json");
+  fetch.mock.mockImplementation(async () => html);
+  assert.equal((await requestChallenges()).kind, "error");
+  assert.equal(json.mock.callCount(), 0);
+  fetch.mock.mockImplementation(async () => new Response("{", { headers: { "content-type": "application/json" } }));
+  assert.equal((await requestChallenges()).kind, "error");
+  fetch.mock.mockImplementation(async () => { throw new TypeError("offline"); });
+  assert.equal((await requestChallenges()).kind, "error");
 });
 
 test("ChallengeNotFound renders an accessible not-found state with link back to /arena", () => {
