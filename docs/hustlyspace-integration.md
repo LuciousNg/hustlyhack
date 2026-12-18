@@ -18,8 +18,8 @@ The observed Frontend appears to use Next.js. Confirm its stack and integration 
 
 ## MVP architecture
 
-- **Implemented:** the server-owned challenge catalog, War Room, Verdict and API v1. A pure navigation helper parses the proposed metadata, chooses a challenge ID against the existing catalog, and builds an allowlisted return link.
-- **Proposed:** add a practice entry near the competition detail actions. It links to the Shadow-Arena `/arena` page on the approved deployment. Shadow-Arena shows the selected challenge or its general catalog and offers an explicit return link when it has a valid competition short code. The current Arena page has yet to wire this helper into the interface.
+- **Implemented:** the server-owned challenge catalog, War Room, Verdict and API v1. A pure navigation helper parses the proposed metadata, chooses a challenge ID against the existing catalog, and builds an allowlisted return link. The `/arena` page opens the selected brief or the general catalog and displays the return link when available. The current UI supports English and the shared dark theme.
+- **Proposed:** add a practice entry near the competition detail actions. It links to the Shadow-Arena `/arena` page on the approved deployment.
 - **Needs Hustlyspace confirmation:** entry point and copy, competition metadata values, stable reference and short code, source labels and usage rights, host origin, deployment URL, URL behavior, and who owns each release gate. Organizer materials stay out of scope until the respective rights and publication workflow are confirmed.
 
 The MVP is an anonymous Enhance feature. The browser uses the Shadow-Arena API independently of Hustlyspace login, organizer and registration flows. The navigation query belongs to `/arena`. Existing challenge and Arena API endpoints keep their v1 request and response formats.
