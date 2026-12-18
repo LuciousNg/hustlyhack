@@ -16,51 +16,44 @@ Shadow-Arena là đấu trường tổng duyệt cuộc thi dành cho sinh viên
 | Mock và Live AI | Backend hỗ trợ cả hai chế độ. Luồng API đã chạy qua production smoke test cục bộ với Gemini Native. |
 | Bảo vệ tài nguyên phân tán | Upstash Redis giới hạn request và lượt gọi provider, kể cả retry. Đã xác minh bằng Redis thật và provider stub từ hai tiến trình local. |
 
-Frontend hiện có trang chủ và trang Arena khung. Final Verdict là phản hồi luyện tập, có thể bỏ sót dẫn chứng liên quan. Public live cần xác minh WAF, quota và cấu hình trên hosting.
+Frontend đã tích hợp luồng chính qua API v1 (catalog, Solo Sprint, AI War Room, Final Verdict và điều hướng `/arena`); vị trí đặt liên kết trên Hustlyspace vẫn là đề xuất. Final Verdict là phản hồi luyện tập, có thể bỏ sót dẫn chứng liên quan. Public live cần xác minh WAF, quota và cấu hình trên hosting.
 
 ## Kiến trúc hệ thống
 
-Nét đứt biểu thị kết nối đang đề xuất hoặc chờ nối giao diện. Vercel là đích triển khai dự kiến.
+Nét đứt biểu thị kết nối đang đề xuất từ phía Hustlyspace. Vercel là đích triển khai dự kiến.
 
 ```mermaid
 flowchart TB
   subgraph Visit["Điểm vào"]
     User["Người dùng"]
-    Host["Hustlyspace"] -.-> Deep["Integration Contract / Deep Link"]
+    Host["Hustlyspace"]
   end
 
   subgraph App["Shadow-Arena · Vercel dự kiến"]
     UI["Next.js Frontend"]
     subgraph Server["Backend · Node.js"]
-      API["Next.js API Routes"] --> Repo["Challenge Repository"]
-      API --> Guard["Resource Protection"]
-      Guard --> War["War Room Engine"]
-      Guard --> Eval["Evaluation Engine"]
-      War --> Evidence["Evidence Resolver"]
-      Eval --> Evidence
-      Eval --> Score["Scoring Engine"]
-      War --> Adapter["AI Provider Adapter"]
-      Eval --> Adapter
+      API["API v1 & Bảo vệ"] --> Repo["Kho Challenge"]
+      API -->|"Qua bảo vệ"| Core["War Room & Chấm điểm"]
+      Core --> Repo
+      Core --> Adapter["AI Provider Adapter"]
     end
-    UI -.-> API
+    UI -->|"API v1"| API
+    UI -->|"SSR"| Repo
   end
 
   subgraph Services["Dịch vụ bên ngoài"]
     Redis["Upstash Redis"]
     Gemini["Google Gemini API"]
   end
+
   User --> UI
-  Deep -.-> UI
-  Guard --> Redis
-  Adapter -->|"Kiểm tra ngân sách"| Redis
+  Host -.->|"Deep link đề xuất"| UI
+  API -->|"Giới hạn phút"| Redis
+  Adapter -->|"Ngân sách giờ"| Redis
   Adapter -->|"Live"| Gemini
 
-  classDef entry fill:#e0f2fe,stroke:#0369a1,color:#0c2942
-  classDef backend fill:#dcfce7,stroke:#15803d,color:#102c1c
-  classDef external fill:#f3e8ff,stroke:#7e22ce,color:#321553
-  class User,Host,Deep,UI entry
-  class API,Repo,Guard,War,Eval,Evidence,Score,Adapter backend
-  class Redis,Gemini external
+  classDef focal fill:#fff3e6,stroke:#bf4520,color:#2d3142,stroke-width:2px
+  class Core focal
 ```
 
 ## Kiến trúc AI
@@ -69,33 +62,28 @@ Sơ đồ mô tả cấu hình live Gemini đã kiểm thử. Hai chế độ su
 
 ```mermaid
 flowchart TB
-  Input["Challenge + Rubric + Submission + Transcript"]
-  subgraph Questions["War Room · 4 lượt"]
-    War["War Room Engine"] --> Prompt["Persona Prompt"]
-    Prompt -->|"Lượt 1, 3 · FAST / MINIMAL"| QAdapter["AI Provider Adapter"]
-    Prompt -->|"Lượt 2, 4 · REASONING / LOW"| QAdapter
-    QAdapter --> QGemini["Google Gemini API"]
-    QGemini --> QJson["Đọc và phân tích JSON"]
-    QJson --> QValidate["Evidence Resolver + Validator"]
-    QValidate --> QResponse["QuestionResponse"]
-  end
-  subgraph Verdict["Final Verdict · sau 4 câu trả lời"]
-    Eval["Evaluation Engine"] -->|"REASONING / LOW"| VAdapter["AI Provider Adapter"]
-    VAdapter --> VGemini["Gemini đánh giá từng criterion"]
-    VGemini --> VJson["Đọc và phân tích JSON"]
-    VJson --> VValidate["Xác thực dẫn chứng và điểm rubric"]
-    VValidate --> Total["Backend tính weighted total"]
-    Total --> VResponse["VerdictResponse · API v1"]
-  end
-  Input --> War
-  QResponse --> Answer["Người dùng trả lời"]
-  Answer -->|"Còn lượt"| Input
-  Answer -->|"Đủ 4 câu trả lời"| Eval
+  Input["Hồ sơ phiên (Đề bài + Rubric + Bài nộp + Transcript)"]
+  War["War Room Engine · 4 lượt"]
+  Eval["Evaluation Engine · Tổng kết"]
+  Adapter["AI Provider Adapter"]
+  Gemini["Google Gemini API"]
+  Validate["Xác thực JSON & Dẫn chứng UTF-16"]
+  Answer["Người dùng trả lời"]
+  Total["Backend tính weighted total & notice"]
 
-  classDef model fill:#f3e8ff,stroke:#7e22ce,color:#321553
-  classDef validated fill:#dcfce7,stroke:#15803d,color:#102c1c
-  class QAdapter,QGemini,VAdapter,VGemini model
-  class QValidate,QResponse,VValidate,Total,VResponse validated
+  Input -->|"Lượt 1–4"| War
+  War -->|"Lượt 1, 3: FAST · 2, 4: REASONING"| Adapter
+  Eval -->|"REASONING / LOW"| Adapter
+  Adapter -->|"Gửi prompt"| Gemini
+  Gemini -.->|"JSON thô"| Adapter
+  Adapter -->|"Kiểm tra"| Validate
+  Validate -->|"QuestionResponse"| Answer
+  Answer -.->|"Còn lượt"| Input
+  Answer -->|"Đủ 4 câu trả lời"| Eval
+  Validate -->|"VerdictResponse · API v1"| Total
+
+  classDef focal fill:#fff3e6,stroke:#bf4520,color:#2d3142,stroke-width:2px
+  class Validate focal
 ```
 
 ## Công nghệ sử dụng
