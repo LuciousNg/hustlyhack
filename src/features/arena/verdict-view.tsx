@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { useEffect, useId, useRef, useState } from "react";
 import { Badge, Button, Card, ErrorState, LoadingState } from "@/components/ui";
 import { RetryButton } from "./retry-button";
 import type { VerdictFailure } from "./verdict";
@@ -58,6 +57,65 @@ function Findings({ items, empty }: { items: string[]; empty: string }) {
       {items.map((item, i) => <li key={i}>{item}</li>)}
     </ul>
   ) : <p className="text-[var(--arena-text-secondary)]">{empty}</p>;
+}
+
+function TranscriptHighlights({ verdict, submission, turns }: {
+  verdict: VerdictResponse["verdict"];
+  submission: string;
+  turns: WarRoomTurn[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const panelId = useId();
+
+  return (
+    <Card className="p-4">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        onClick={() => setIsOpen(open => !open)}
+        className="arena-press flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg text-left font-semibold text-[var(--arena-text-primary)]"
+      >
+        <span>War Room Transcript Highlights</span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          fill="none"
+          data-open={isOpen}
+          className="arena-disclosure-chevron h-4 w-4 shrink-0 text-[var(--arena-text-secondary)]"
+        >
+          <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <div
+        id={panelId}
+        data-open={isOpen}
+        aria-hidden={!isOpen}
+        inert={!isOpen || undefined}
+        className="arena-disclosure-panel"
+      >
+        <div className="arena-disclosure-inner">
+          <ol className="space-y-5 pt-4">
+            {verdict.highlights.map((ref, i) => {
+              const turn = ref.source === "answer" ? turns[ref.turn - 1] : turns.find(({ question }) =>
+                question.evidence.source === "submission" &&
+                question.evidence.start === ref.start && question.evidence.end === ref.end
+              );
+              return (
+                <li key={i} className="space-y-2">
+                  {turn && <p className="font-medium">Question {turn.question.turn}: {turn.question.question}</p>}
+                  <Quote reference={ref} submission={submission} turns={turns} />
+                  {turn && ref.source === "submission" && (
+                    <p className="whitespace-pre-wrap"><strong>Your answer:</strong> {turn.answer}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
+    </Card>
+  );
 }
 
 type Props = {
@@ -163,28 +221,7 @@ export function VerdictView({ challenge, response, submission, turns, onRetry }:
         </Card>
       </section>
 
-      <Card className="p-4">
-        <Collapsible defaultIsOpen={false} trigger="War Room Transcript Highlights"
-          className="[&_button]:min-h-11 [&_button]:font-semibold">
-          <ol className="space-y-5 pt-4">
-            {verdict.highlights.map((ref, i) => {
-              const turn = ref.source === "answer" ? turns[ref.turn - 1] : turns.find(({ question }) =>
-                question.evidence.source === "submission" &&
-                question.evidence.start === ref.start && question.evidence.end === ref.end
-              );
-              return (
-                <li key={i} className="space-y-2">
-                  {turn && <p className="font-medium">Question {turn.question.turn}: {turn.question.question}</p>}
-                  <Quote reference={ref} submission={submission} turns={turns} />
-                  {turn && ref.source === "submission" && (
-                    <p className="whitespace-pre-wrap"><strong>Your answer:</strong> {turn.answer}</p>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </Collapsible>
-      </Card>
+      <TranscriptHighlights verdict={verdict} submission={submission} turns={turns} />
 
       <section className="space-y-4">
         <h2 className="text-2xl font-semibold">Next Practice Actions</h2>
