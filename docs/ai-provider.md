@@ -207,7 +207,7 @@ The existing `ai_provider_request` entry keeps the same diagnostic request ID an
 
 Run `npm test` for the mock provider, all three live transport configurations with injected HTTP responses, and domain regression coverage. Run `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:e2e` for project and backend HTTP checks. The automated tests require no provider connection.
 
-A controlled live smoke test requires an approved provider endpoint, scoped credentials, supported models, outbound HTTPS and an agreed spend limit. BE-09C verified a local production session with four Gemini Native questions and a valid Verdict. BE-09F verified the shared guard against real Redis from two local processes with Gemini stubbed. Hosted live is still pending. [Verified checkpoints](product-strengths.md) · [Frontend handoff](backend-handoff.md)
+A controlled live smoke test requires an approved provider endpoint, scoped credentials, supported models, outbound HTTPS and an agreed spend limit. BE-09C verified a local production session with four Gemini Native questions and a valid Verdict. BE-09F verified the shared guard against real Redis from two local processes with Gemini stubbed. The deployed Vercel prototype has completed a manual Live AI run. That smoke test does not establish hosted WAF, quota or load readiness. [Verified checkpoints](product-strengths.md) · [Frontend handoff](backend-handoff.md)
 
 ## War Room latency and live comparison
 

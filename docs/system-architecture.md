@@ -1,6 +1,6 @@
 # Kiến trúc hệ thống
 
-Hai sơ đồ tổng quan nằm trong [README](../README.md). Backend là một ứng dụng Next.js App Router có AI routes chạy trên Node.js. Vercel là nền tảng triển khai dự kiến. Frontend hiện cung cấp trang chủ và Arena khung. Luồng nghiệp vụ đã kiểm thử qua API. Việc nối UI và đặt deep link trên Hustlyspace đang chờ tích hợp.
+Sơ đồ luồng trải nghiệm, hệ thống và AI nằm trong [README](../README.md). Prototype Next.js App Router chạy trên Vercel với AI routes trên Node.js. Frontend trên main kết nối API v1 cho catalog, Solo Sprint, War Room và Verdict. Trang /arena xử lý deep link. Vị trí đặt link trên Hustlyspace vẫn là đề xuất.
 
 ## Ranh giới và luồng dữ liệu
 
@@ -14,4 +14,4 @@ Hai sơ đồ tổng quan nằm trong [README](../README.md). Backend là một 
 
 Evidence resolver dùng văn bản gốc để tính các vị trí UTF-16 và kiểm tra đoạn trích. Validator bảo đảm đoạn trích tồn tại và đúng vị trí. Mức bao phủ của feedback vẫn phụ thuộc đầu ra AI. Mock mode minh họa flow mà không gọi AI thật.
 
-Luồng live đã được kiểm thử qua HTTP cục bộ trên production build. Upstash REST đã được xác minh từ hai tiến trình local với provider stub. Việc mở public live cần kiểm chứng WAF, quota và môi trường Function thực tế. [API Contract](api-contract.md) · [AI Provider](ai-provider.md) · [Deployment](deployment.md) · [Quy ước phát triển](development-conventions.md)
+Luồng live đã được kiểm thử qua HTTP cục bộ và qua giao diện prototype trên Vercel. Upstash REST đã được xác minh từ hai tiến trình local với provider stub. Vận hành ở quy mô lớn cần kiểm chứng WAF, quota và khả năng chịu tải của Functions. [API Contract](api-contract.md) · [AI Provider](ai-provider.md) · [Deployment](deployment.md) · [Quy ước phát triển](development-conventions.md)

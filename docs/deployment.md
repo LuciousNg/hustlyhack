@@ -1,6 +1,6 @@
 # Backend deployment readiness
 
-The selected host is Vercel. The platform guide covers Git import, Fluid Compute, the 120-second Node.js Function durations for both Arena POSTs, Preview protection, environment settings and the anonymous public live release gate. Hosted settings and smoke tests are still pending. [Vercel deployment guide](./vercel-deployment.md)
+The prototype runs on Vercel and has completed a manual Live AI flow. The platform guide covers Git import, Fluid Compute, the 120-second Node.js Function durations for both Arena POSTs, Preview protection, environment settings and the anonymous public live release gate. Hosted WAF, quota and load verification remain operational release checks. [Vercel deployment guide](./vercel-deployment.md)
 
 | Gate | State |
 | --- | --- |

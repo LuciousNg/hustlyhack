@@ -6,7 +6,7 @@
 
 Next.js App Router chạy các AI route trên Node.js. Challenge Repository cung cấp catalog và rubric chuẩn từ dữ liệu server. War Room Engine dựng câu hỏi, Evaluation Engine chấm theo rubric, AI Provider Adapter xử lý mock hoặc Gemini Native live. Evidence Resolver xác thực trích dẫn và xác định UTF-16 offsets. Scoring Engine tính tổng có trọng số. Cổng bảo vệ giới hạn request, generation và lượt gọi provider.
 
-Frontend có thể dùng catalog, chi tiết challenge, health, bốn lượt War Room, Verdict và helper deep link. Trang chủ và `/arena` hiện là giao diện khung. Danh sách và chi tiết challenge, editor và timer Solo Sprint, lưu session, màn hình phản biện, scorecard và deep link còn cần kết nối. Backend đã chạy đủ luồng qua HTTP cục bộ. Chưa nghiệm thu một luồng giao diện đầy đủ trên hosting. [Kiến trúc hệ thống](system-architecture.md)
+Frontend có thể dùng catalog, chi tiết challenge, health, bốn lượt War Room, Verdict và helper deep link. Các màn hình chính và deep link đã nối vào Frontend trên main. Prototype trên Vercel đã chạy đủ bốn lượt War Room và Final Verdict ở live mode. Checklist bên dưới dùng để kiểm thử lại thay đổi tích hợp. [Kiến trúc hệ thống](system-architecture.md)
 
 ## 2. Chạy nhanh
 
@@ -288,7 +288,7 @@ Khi gặp 429 hoặc 503, giữ snapshot, chặn bấm lặp, hiển thị thờ
 
 ## 14. Giới hạn hiện tại
 
-Final Verdict có thể bỏ sót dẫn chứng liên quan. Session là snapshot, chưa xác thực người dùng hay lịch sử. Một số giới hạn theo process. Hosted live trên Vercel chưa nghiệm thu. Helper deep link chưa được nối vào Frontend hiện tại. Catalog chỉ có bài mô phỏng; cần BTC cấp quyền trước khi dùng tài liệu contest chính thức.
+Final Verdict có thể bỏ sót dẫn chứng liên quan. Session là snapshot, chưa xác thực người dùng hay lịch sử. Một số giới hạn theo process. Đã smoke test luồng live trên Vercel. WAF, quota và giới hạn phân tán khi vận hành ở quy mô lớn vẫn cần kiểm chứng. Frontend đã dùng helper deep link. Điểm vào trên website Hustlyspace vẫn là đề xuất. Catalog chỉ có bài mô phỏng; cần BTC cấp quyền trước khi dùng tài liệu contest chính thức.
 
 ## 15. Tệp tham chiếu
 

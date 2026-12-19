@@ -1,8 +1,8 @@
-# Vercel deployment preparation
+# Vercel deployment and operations
 
 ## Import and build
 
-Use these settings when the owner approves creating the Vercel project. Git integration can build and deploy on branch pushes, and the initial deployment can become Production. Confirm the intended production branch, access settings and **mock** environment before authorizing the first deployment. Keep hosted access closed until its release checks pass. [GitHub integration](https://vercel.com/docs/git/vercel-for-github) · [Domain assignment](https://vercel.com/docs/domains/working-with-domains/deploying-and-redirecting)
+The hackathon prototype is deployed at [hustlyhack.vercel.app](https://hustlyhack.vercel.app/) and has completed a manual Live AI flow. Use these settings when setting up a new project or reviewing an existing environment. Git integration can build and deploy on branch pushes, and the initial deployment can become Production. Confirm the intended production branch, access settings and **mock** environment before authorizing the first deployment. Keep hosted access closed until its release checks pass. [GitHub integration](https://vercel.com/docs/git/vercel-for-github) · [Domain assignment](https://vercel.com/docs/domains/working-with-domains/deploying-and-redirecting)
 
 | Setting | Value |
 | --- | --- |
@@ -74,7 +74,7 @@ Prefer same-origin routing on the host website. Before choosing direct origin, p
 
 ## Public live release gate
 
-**PUBLIC LIVE DEPLOYMENT BLOCKED.** BE-09F verified shared admission and provider call budgets with real Redis, two local Node.js processes and a provider stub. Hosted use still requires configuring and verifying the regional database in Vercel, verifying WAF and confirming provider quotas. Local concurrency and duplicate reservations remain per process. [Shared protection settings](./security.md#shared-protection-for-hosted-live) · [Local verification](product-strengths.md)
+**Scaled public live operations require independent verification.** The hosted prototype smoke test verifies the main user flow. BE-09F verified shared admission and provider call budgets with real Redis, two local Node.js processes and a provider stub. For scaled operation, verify the effective regional database configuration in Vercel, WAF enforcement and provider quotas. Local concurrency and duplicate reservations remain per process. [Shared protection settings](./security.md#shared-protection-for-hosted-live) · [Local verification](product-strengths.md)
 
 - **Ingress:** configure Vercel WAF rate limiting for POSTs to both Arena routes, including traffic that reaches a deployment URL directly. Use Vercel's trusted counting key, choose limits for the intended demo, and verify enforcement on the deployed paths. The WAF counts incoming requests. Provider retries occur inside functions. [WAF rate limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)
 - **Shared enforcement:** set the example limits deliberately for the intended demo. Scope `UPSTASH_REDIS_REST_TOKEN` as a server-only Secret and use one regional database with eviction disabled and a stable namespace across all instances sharing the provider allowance. Keep Vercel system variables exposed. Check hosted admission, concurrent debits, retry, restart and outages. If the deployment requires a hard global in-flight limit, add and verify shared leases before opening traffic. The implemented hourly call limit alone does not impose that concurrency ceiling.
