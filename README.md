@@ -29,7 +29,7 @@ flowchart LR
     Host["Hustlyspace"]
   end
 
-  subgraph App["Shadow-Arena · Vercel dự kiến"]
+  subgraph App["Shadow-Arena · Vercel"]
     UI["Next.js Frontend"]
     subgraph Server["Backend · Node.js"]
       API["API v1 & Bảo vệ"] --> Repo[("Kho Challenge")]
