@@ -1,10 +1,8 @@
-# HUSTLY SHADOW-ARENA
+# <img src="src/app/icon.svg" width="36" height="36" alt=""> HUSTLY SHADOW-ARENA
 
-> Đấu trường tổng duyệt cuộc thi với hội đồng phản biện AI.
+Tự đọc lại bài khó thấy những lỗ hổng mà giám khảo sẽ hỏi tới. Shadow-Arena giúp sinh viên tập bảo vệ bài làm trước hội đồng AI và biết cần sửa gì trước ngày thi.
 
 **[Trải nghiệm Prototype](https://hustlyhack.vercel.app/)**
-
-[![Giấy phép MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 ## Tổng quan
 
@@ -183,4 +181,4 @@ Dùng kênh báo cáo riêng tư theo [chính sách bảo mật](SECURITY.md). X
 
 ## Giấy phép
 
-Mã nguồn do dự án sở hữu được cấp phép theo [MIT](LICENSE) (SPDX: `MIT`). Thương hiệu, hình ảnh, tài liệu cuộc thi, đề bài, rubric và tài nguyên bên thứ ba có thể có điều khoản riêng. Kiểm tra nguồn và quyền sử dụng của từng tài nguyên trước khi tái sử dụng.
+Mã nguồn do dự án sở hữu được cấp phép theo [giấy phép MIT](LICENSE) (SPDX: `MIT`). Thương hiệu, hình ảnh, tài liệu cuộc thi, đề bài, rubric và tài nguyên bên thứ ba có thể có điều khoản riêng. Kiểm tra nguồn và quyền sử dụng của từng tài nguyên trước khi tái sử dụng.
