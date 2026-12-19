@@ -5,35 +5,32 @@ import Link from "next/link";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Badge, Button, Card } from "@/components/ui";
-import {
-  CHALLENGE_DIFFICULTIES,
-  CHALLENGE_DOMAINS,
-  getProvenanceMeta,
-} from "./challenges";
-import type { ChallengeSummary } from "./types";
+import type { Challenge } from "@/types/arena";
+import { ChallengeBrief, ChallengeSource } from "./challenge-brief";
 
 export interface ChallengeCatalogProps {
-  challenges: readonly ChallengeSummary[];
+  challenges: readonly Challenge[];
+  onReload: () => void;
 }
 
-export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
+export function ChallengeCatalog({ challenges, onReload }: ChallengeCatalogProps) {
   const [domain, setDomain] = useState<string>("all");
   const [difficulty, setDifficulty] = useState<string>("all");
 
   const domainOptions = useMemo(
     () => [
       { value: "all", label: "All domains" },
-      ...CHALLENGE_DOMAINS.map((item) => ({ value: item, label: item })),
+      ...Array.from(new Set(challenges.map(item => item.domain))).map((item) => ({ value: item, label: item })),
     ],
-    [],
+    [challenges],
   );
 
   const difficultyOptions = useMemo(
     () => [
       { value: "all", label: "All levels" },
-      ...CHALLENGE_DIFFICULTIES.map((item) => ({ value: item, label: item })),
+      ...Array.from(new Set(challenges.map(item => item.difficulty))).map((item) => ({ value: item, label: item })),
     ],
-    [],
+    [challenges],
   );
 
   const filtered = useMemo(() => {
@@ -54,6 +51,13 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
     setDomain("all");
     setDifficulty("all");
   }
+
+  if (!challenges.length) return (
+    <Card className="p-8">
+      <EmptyState headingLevel={2} title="No challenges available" description="Check again for available practice challenges."
+        actions={<Button label="Refresh catalog" onClick={onReload} />} />
+    </Card>
+  );
 
   return (
     <div className="space-y-6">
@@ -112,18 +116,15 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
       ) : (
         <ul className="grid gap-4 md:grid-cols-2" aria-label="Practice challenges">
           {filtered.map((challenge) => {
-            const provenance = getProvenanceMeta(challenge.provenance);
             return (
               <li key={challenge.id} className="arena-catalog-item arena-reveal flex">
                 <Card
-                  className={`arena-card-hover flex w-full flex-col justify-between p-6 ${
-                    challenge.hasWarRoom ? "border-[var(--arena-status-info-border)]" : ""
-                  }`}
+                  className="arena-card-hover flex w-full flex-col justify-between p-6 border-[var(--arena-status-info-border)]"
                 >
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Badge label={provenance.label} tone={provenance.tone} />
-                      <Badge label={challenge.hasWarRoom ? "War Room" : "Sprint only"} tone={challenge.hasWarRoom ? "info" : "neutral"} />
+                      <Badge label={challenge.source.kind} tone="neutral" />
+                      <Badge label="War Room" tone="info" />
                       <span className="tabular-nums text-xs font-medium text-[var(--arena-text-secondary)]">
                         {challenge.durationMinutes} min sprint
                       </span>
@@ -134,7 +135,7 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
                     </h2>
 
                     <p className="text-sm leading-relaxed text-[var(--arena-text-secondary)]">
-                      {challenge.summary}
+                      {challenge.description}
                     </p>
                   </div>
 
@@ -143,16 +144,14 @@ export function ChallengeCatalog({ challenges }: ChallengeCatalogProps) {
                       <span>{challenge.domain}</span>
                       <span>{challenge.difficulty}</span>
                     </div>
-                    <p className="text-sm text-[var(--arena-text-secondary)]">
-                      {challenge.sourceLabel}
-                    </p>
-                    <p className="text-xs text-[var(--arena-text-muted)]">
-                      {challenge.hasWarRoom
-                        ? "Includes full AI War Room defense and Final Verdict scorecard."
-                        : "Local sprint preview only. Choose a War Room challenge for AI defense."}
-                    </p>
+                    <ChallengeSource source={challenge.source} />
+                    <p className="text-sm capitalize">{challenge.rubric.status.replaceAll("_", " ")} rubric</p>
+                    <details>
+                      <summary className="cursor-pointer py-3">Preview brief and scoring levels</summary>
+                      <ChallengeBrief challenge={challenge} />
+                    </details>
                     <Link
-                      href={`/arena/${challenge.id}`}
+                      href={`/arena/${encodeURIComponent(challenge.id)}`}
                       className="arena-press inline-flex min-h-11 w-full items-center justify-center rounded-lg arena-primary px-4 py-2.5 text-sm font-medium sm:w-auto"
                       data-refract="1"
                       data-refract-bezel-width="0.14"

@@ -1,4 +1,4 @@
-export type RefractionMode = "backdrop" | "mirror";
+export type RefractionMode = "backdrop" | "mirror" | "rim";
 
 type RefractionState = {
   key: string;
@@ -96,23 +96,26 @@ export function buildGlassMaps(
   bezel: number,
   bezelDepth: number,
   magnify: number,
+  includeDisplacement = true,
 ): { displacementUrl: string; specularUrl: string } {
-  const dispCanvas = document.createElement("canvas");
-  dispCanvas.width = w;
-  dispCanvas.height = h;
-  const dispCtx = dispCanvas.getContext("2d");
+  const dispCanvas = includeDisplacement ? document.createElement("canvas") : null;
+  if (dispCanvas) {
+    dispCanvas.width = w;
+    dispCanvas.height = h;
+  }
+  const dispCtx = dispCanvas?.getContext("2d") ?? null;
 
   const specCanvas = document.createElement("canvas");
   specCanvas.width = w;
   specCanvas.height = h;
   const specCtx = specCanvas.getContext("2d");
 
-  if (!dispCtx || !specCtx) {
+  if ((includeDisplacement && !dispCtx) || !specCtx) {
     return { displacementUrl: "", specularUrl: "" };
   }
 
-  const dispImg = dispCtx.createImageData(w, h);
-  const dispData = dispImg.data;
+  const dispImg = dispCtx ? dispCtx.createImageData(w, h) : null;
+  const dispData = dispImg?.data ?? null;
   const specImg = specCtx.createImageData(w, h);
   const specData = specImg.data;
 
@@ -132,6 +135,7 @@ export function buildGlassMaps(
   const h2x = l2x / h2Len, h2y = l2y / h2Len, h2z = (l2z + 1) / h2Len;
 
   const putDisp = (px: number, py: number, vx: number, vy: number) => {
+    if (!dispData) return;
     const i = (py * w + px) * 4;
     dispData[i] = Math.round(128 + Math.max(-1, Math.min(1, vx)) * 127);
     dispData[i + 1] = Math.round(128 + Math.max(-1, Math.min(1, vy)) * 127);
@@ -140,42 +144,44 @@ export function buildGlassMaps(
   };
 
   // Quarter-symmetric pass for displacement map (fills neutral 128 in flat center).
-  const maxY = Math.ceil(hh);
-  const maxX = Math.ceil(hw);
-  for (let py = 0; py < maxY; py++) {
-    for (let px = 0; px < maxX; px++) {
-      const x = px + 0.5 - hw;
-      const y = py + 0.5 - hh;
+  if (dispData) {
+    const maxY = Math.ceil(hh);
+    const maxX = Math.ceil(hw);
+    for (let py = 0; py < maxY; py++) {
+      for (let px = 0; px < maxX; px++) {
+        const x = px + 0.5 - hw;
+        const y = py + 0.5 - hh;
 
-      let vx = 0;
-      let vy = 0;
-      const inSafeInterior =
-        Math.abs(x) < hw - bezel &&
-        Math.abs(y) < hh - bezel &&
-        (Math.abs(x) < safeMarginX || Math.abs(y) < safeMarginY);
+        let vx = 0;
+        let vy = 0;
+        const inSafeInterior =
+          Math.abs(x) < hw - bezel &&
+          Math.abs(y) < hh - bezel &&
+          (Math.abs(x) < safeMarginX || Math.abs(y) < safeMarginY);
 
-      if (!inSafeInterior) {
-        const f = roundedRectSDF(x, y, hw, hh, radius);
-        const inside = -f.d;
-        if (inside < bezel && inside > -1) {
-          const slope = bezelSurfaceSlope(inside, bezel, bezelDepth);
-          const m = Math.min(1, Math.pow(slope / (1 + slope), 0.82) * 1.4);
-          vx = -f.nx * m;
-          vy = -f.ny * m;
+        if (!inSafeInterior) {
+          const f = roundedRectSDF(x, y, hw, hh, radius);
+          const inside = -f.d;
+          if (inside < bezel && inside > -1) {
+            const slope = bezelSurfaceSlope(inside, bezel, bezelDepth);
+            const m = Math.min(1, Math.pow(slope / (1 + slope), 0.82) * 1.4);
+            vx = -f.nx * m;
+            vy = -f.ny * m;
+          }
         }
-      }
 
-      if (magnify > 0) {
-        vx -= (((x / hw) * magnify) / maxMag) * 0.25;
-        vy -= (((y / hh) * magnify) / maxMag) * 0.25;
-      }
+        if (magnify > 0) {
+          vx -= (((x / hw) * magnify) / maxMag) * 0.25;
+          vy -= (((y / hh) * magnify) / maxMag) * 0.25;
+        }
 
-      const xR = w - 1 - px;
-      const yB = h - 1 - py;
-      putDisp(px, py, vx, vy);
-      if (xR !== px) putDisp(xR, py, -vx, vy);
-      if (yB !== py) putDisp(px, yB, vx, -vy);
-      if (xR !== px && yB !== py) putDisp(xR, yB, -vx, -vy);
+        const xR = w - 1 - px;
+        const yB = h - 1 - py;
+        putDisp(px, py, vx, vy);
+        if (xR !== px) putDisp(xR, py, -vx, vy);
+        if (yB !== py) putDisp(px, yB, vx, -vy);
+        if (xR !== px && yB !== py) putDisp(xR, yB, -vx, -vy);
+      }
     }
   }
 
@@ -238,10 +244,10 @@ export function buildGlassMaps(
     }
   }
 
-  dispCtx.putImageData(dispImg, 0, 0);
+  if (dispCtx && dispImg) dispCtx.putImageData(dispImg, 0, 0);
   specCtx.putImageData(specImg, 0, 0);
   return {
-    displacementUrl: dispCanvas.toDataURL("image/png"),
+    displacementUrl: dispCanvas ? dispCanvas.toDataURL("image/png") : "",
     specularUrl: specCanvas.toDataURL("image/png"),
   };
 }
@@ -465,7 +471,9 @@ export function initLiquidGlassRefraction(): () => void {
       removeElement(el);
     }
 
+    const needsDisplacement = mode !== "rim";
     const mapKey = [
+      needsDisplacement ? "d" : "r",
       w,
       h,
       radius,
@@ -475,17 +483,28 @@ export function initLiquidGlassRefraction(): () => void {
     ].join("|");
     let maps = mapCache.get(mapKey);
     if (!maps) {
-      maps = buildGlassMaps(w, h, radius, bezel, bevelDepth, magnify);
+      maps = buildGlassMaps(w, h, radius, bezel, bevelDepth, magnify, needsDisplacement);
       if (mapCache.size > 32) mapCache.clear();
       mapCache.set(mapKey, maps);
     }
     const { displacementUrl, specularUrl } = maps;
-    if (!displacementUrl) return;
+    if (needsDisplacement && !displacementUrl) return;
 
-    // Always mint a fresh unique id per map update to avoid Safari SVG filter caching.
     if (prevState?.id) {
       document.getElementById(prevState.id)?.remove();
     }
+
+    if (mode === "rim") {
+      const nextState: RefractionState = { key, id: "", mode };
+      if (specularUrl) {
+        el.style.setProperty("--lg-specular-map", `url("${specularUrl}")`);
+      }
+      el.classList.add("is-refracting");
+      observed.set(el, nextState);
+      return;
+    }
+
+    // Always mint a fresh unique id per map update to avoid Safari SVG filter caching.
     const id = `lg-refract-${++seq}`;
 
     const filter = document.createElementNS(SVG_NS, "filter");
@@ -615,18 +634,30 @@ export function initLiquidGlassRefraction(): () => void {
 
   const modeFor = (el: HTMLElement): RefractionMode | null => {
     if (reducedTransparency()) return null;
+    if (el.getAttribute("data-refract") === "rim") return "rim";
+    if (el.matches("button, a") && el.closest(".arena-surface-card, .arena-glass")) {
+      return "rim";
+    }
     if (supportsBackdropUrlFilter()) return "backdrop";
     if (sourceOf(el)) return "mirror";
     return null;
   };
 
+  const resizeTimers = new Map<HTMLElement, number>();
   const ro =
     typeof ResizeObserver === "function"
       ? new ResizeObserver((entries) => {
           for (const entry of entries) {
             const target = entry.target as HTMLElement;
-            const mode = modeFor(target);
-            if (mode) applyElement(target, mode);
+            const prevTimer = resizeTimers.get(target);
+            if (prevTimer) window.clearTimeout(prevTimer);
+            const timer = window.setTimeout(() => {
+              resizeTimers.delete(target);
+              if (!target.isConnected) return;
+              const mode = modeFor(target);
+              if (mode) applyElement(target, mode);
+            }, 120);
+            resizeTimers.set(target, timer);
           }
         })
       : null;
@@ -750,6 +781,8 @@ export function initLiquidGlassRefraction(): () => void {
   return () => {
     mo?.disconnect();
     ro?.disconnect();
+    resizeTimers.forEach((timer) => window.clearTimeout(timer));
+    resizeTimers.clear();
     if (rafId) cancelAnimationFrame(rafId);
     if (queueRafId) cancelAnimationFrame(queueRafId);
     pendingQueue.length = 0;

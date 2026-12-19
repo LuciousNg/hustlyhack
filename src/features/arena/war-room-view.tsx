@@ -6,10 +6,12 @@ import { Drawer } from "@astryxdesign/core/Drawer";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Badge, Button, Card, Dialog, ErrorState, LoadingState, Textarea } from "@/components/ui";
 import { LIMITS, TURN_PERSONAS, type AiMode, type VerdictResponse, type VerdictRequest } from "@/contracts/arena-api";
-import { requestVerdict } from "./verdict";
+import { requestVerdict, type VerdictFailure } from "./verdict";
+import { RetryButton } from "./retry-button";
 import { VerdictRequestPanel } from "./verdict-view";
 import { JUDGE_PERSONAS, type Challenge, type JudgePersona, type JudgeQuestion } from "@/types/arena";
-import { answered, initialRoom, requestQuestion, roomReducer, validAnswer } from "./war-room";
+import Link from "next/link";
+import { initialRoom, requestQuestion, roomReducer, validAnswer } from "./war-room";
 
 const judges = {
   investor: { name: "The Investor", focus: "Value and adoption", tone: "investor", icon: "M3 19h18M4 14l6-6 4 4 7-8m-6 0h6v6" },
@@ -21,7 +23,7 @@ export function ModeBadge({ mode }: { mode?: AiMode }) {
   if (!mode) return <Badge label="Mode unconfirmed" />;
   return mode === "live"
     ? <Badge label="Live AI" tone="info" />
-    : <Badge label="Simulated AI (Mock)" tone="warning" />;
+    : <Badge label="Simulated AI" tone="warning" />;
 }
 
 function Panel({ active, thinking }: { active?: JudgePersona; thinking: boolean }) {
@@ -102,41 +104,57 @@ export function QuestionBlock({ question, onEvidence }: {
 type Props = {
   challenge: Challenge;
   submission: string;
+  sessionId: string;
+  onProgress: (update: Extract<import("./session").SessionAction, { type: "progress" }>) => void;
   onExit: () => void;
   onVerdict: (response: VerdictResponse, turns: VerdictRequest["turns"]) => void;
 };
 
-export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
+export function WarRoom({ challenge, submission, sessionId, onProgress, onExit, onVerdict }: Props) {
   const [room, dispatch] = useReducer(roomReducer, initialRoom);
   const [leaving, setLeaving] = useState(false);
   const [showEvidence, setShowEvidence] = useState(false);
   const highlight = useRef<HTMLElement>(null);
-  const sessionId = useRef("");
   const current = useRef<HTMLElement>(null);
   const feedback = useRef<HTMLElement>(null);
   const { pending, draft, turns, status, mode } = room;
+  useEffect(() => {
+    if (pending || turns.length) onProgress({ type: "progress", turns, pending: pending ?? null });
+  }, [turns, pending, onProgress]);
   const loading = status === "loading";
-  const ready = status === "ready";
+  const ready = status === "ready" && turns.length === TURN_PERSONAS.length && !pending;
   const evidence = pending?.evidence;
   const source = evidence?.source === "answer" ? turns[evidence.turn - 1].answer : submission;
-  const progress = loading ? answered(room).length : turns.length;
+  const progress = turns.length;
   const nextIndex = pending?.turn ?? 0;
-  const active = loading ? TURN_PERSONAS[nextIndex] : pending?.persona;
-  const send = () => dispatch({ type: "send" });
+  const active = loading ? TURN_PERSONAS[progress] : pending?.persona;
+  const submittedRoom = useRef<typeof room | null>(null);
+  const questionController = useRef<AbortController | null>(null);
+  function send() {
+    if (submittedRoom.current === room || questionController.current || (room.error?.retryAt ?? 0) > Date.now()) return;
+    if (status !== "failed" && (status !== "answering" || !validAnswer(draft))) return;
+    submittedRoom.current = room;
+    dispatch({ type: "send" });
+  }
+
+  function cancelQuestion() {
+    questionController.current?.abort();
+    dispatch({ type: "failed", message: "Stopped waiting for the question. You can retry this turn." });
+  }
   const inFlight = useRef<AbortController | null>(null);
   const [evaluating, setEvaluating] = useState(false);
-  const [verdictError, setVerdictError] = useState<string>();
+  const [verdictError, setVerdictError] = useState<VerdictFailure>();
 
   useEffect(() => () => inFlight.current?.abort(), []);
 
   async function evaluate() {
-    if (!ready || !mode || inFlight.current) return;
+    if (!ready || !mode || inFlight.current || (verdictError?.retryAt ?? 0) > Date.now()) return;
     const controller = new AbortController();
     inFlight.current = controller;
     setEvaluating(true);
     setVerdictError(undefined);
     const result = await requestVerdict(
-      { sessionId: sessionId.current, challengeId: challenge.id, submission, turns },
+      { sessionId, challengeId: challenge.id, submission, turns },
       challenge, mode, AbortSignal.any([controller.signal, AbortSignal.timeout(130_000)]),
     );
     if (controller.signal.aborted) return;
@@ -146,27 +164,28 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
     }
     inFlight.current = null;
     setEvaluating(false);
-    setVerdictError(result.message);
+    setVerdictError(result);
   }
 
   useEffect(() => {
     if (room.status !== "loading") return;
     const controller = new AbortController();
+    questionController.current = controller;
     // Defer until the effect survives React's development setup/cleanup cycle.
     const start = window.setTimeout(async () => {
-      sessionId.current ||= crypto.getRandomValues(new Uint32Array(4)).join("-");
       const request = {
-        sessionId: sessionId.current, challengeId: challenge.id, submission, turns: answered(room),
+        sessionId, challengeId: challenge.id, submission, turns: room.turns,
       };
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(130_000)]);
       const result = await requestQuestion(request, challenge, signal, room.mode);
-      if (!controller.signal.aborted) dispatch(result);
+      if (!controller.signal.aborted && questionController.current === controller) dispatch(result);
     }, 0);
     return () => {
+      if (questionController.current === controller) questionController.current = null;
       window.clearTimeout(start);
       controller.abort();
     };
-  }, [room, challenge, submission]);
+  }, [room, challenge, submission, sessionId]);
 
   useEffect(() => {
     if (pending || ready) current.current?.focus();
@@ -241,7 +260,8 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
         {loading && active && (
           <GlassPane className="arena-turn">
             <LoadingState showSkeleton label={`${judges[active].name} is thinking…`}
-              detail={pending ? "Reviewing your answer for the next question." : "Reading your submission."} />
+              detail={turns.length ? "Reviewing your answer for the next question." : "Reading your submission."} />
+            <Button label="Stop waiting" variant="secondary" onClick={cancelQuestion} />
             <section aria-hidden="true" className="space-y-4">
               <Skeleton height={116} />
               <Skeleton height={18} width="40%" />
@@ -251,8 +271,11 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
         )}
         {room.error && (
           <section tabIndex={-1} ref={feedback} aria-label="Question request failed">
-            <ErrorState title={pending ? "Your answer is still here" : "Couldn’t load the opening question"}
-              message={room.error} onRetry={send} retryLabel="Retry" />
+            <ErrorState title={turns.length ? "Your answer is still here" : "Couldn’t load the opening question"}
+              message={room.error.message} />
+            {room.error.code === "CHALLENGE_NOT_FOUND" ? (
+              <Link href="/arena" className="arena-nav-link inline-flex min-h-11 items-center underline">Return to catalog</Link>
+            ) : <RetryButton key={room.error.retryAt ?? 0} retryAt={room.error.retryAt ?? 0} onRetry={send} />}
           </section>
         )}
         {ready && (
@@ -295,7 +318,7 @@ export function WarRoom({ challenge, submission, onExit, onVerdict }: Props) {
             <Button label="Close evidence" variant="secondary" onClick={() => setShowEvidence(false)} />
           </header>
           <p className="whitespace-pre-wrap wrap-anywhere">{source.slice(0, evidence.start)}<mark ref={highlight}
-            className="bg-[var(--arena-accent-primary-soft)] font-semibold text-[var(--arena-accent-primary)] underline underline-offset-4">{evidence.quote}</mark>{source.slice(evidence.end)}</p>
+            className="bg-[var(--arena-accent-primary-soft)] font-semibold text-[var(--arena-accent-primary)] underline underline-offset-4">{source.slice(evidence.start, evidence.end)}</mark>{source.slice(evidence.end)}</p>
         </Drawer>
       )}
       <footer className="flex flex-wrap items-center justify-between gap-3">

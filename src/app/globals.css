@@ -640,6 +640,11 @@ h1, h2 {
   border-color: rgb(255 182 190 / 0.16);
 }
 
+:is(.arena-surface-card, .arena-glass) :is(.arena-primary, .arena-secondary, .arena-destructive) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 :is(.arena-cta, .arena-primary, .arena-secondary, .arena-destructive).is-refracting::after {
   content: "";
   position: absolute;
@@ -1215,6 +1220,35 @@ dialog button[aria-label] {
     transition-timing-function: var(--arena-ease-out), ease;
   }
 
+  .arena-disclosure-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition-property: grid-template-rows, opacity;
+    transition-duration: 200ms, 180ms;
+    transition-timing-function: var(--arena-ease-out), var(--arena-ease-out);
+  }
+
+  .arena-disclosure-panel[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .arena-disclosure-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .arena-disclosure-chevron {
+    transition-property: transform;
+    transition-duration: 200ms;
+    transition-timing-function: var(--arena-ease-out);
+  }
+
+  .arena-disclosure-chevron[data-open="true"] {
+    transform: rotate(180deg);
+  }
+
   /* Astryx owns drawer positioning and its enter/exit transform. */
   dialog[data-side] {
     transition-property: transform, opacity;
@@ -1245,7 +1279,7 @@ dialog button[aria-label] {
   opacity: 0 !important;
 }
 
-:root[data-keyboard] :is(.arena-press, .arena-nav-link, .arena-nav a, .arena-lens [role="tab"], button, .arena-reveal, .arena-score-bar, dialog, .arena-lens-thumb, .arena-example) {
+:root[data-keyboard] :is(.arena-press, .arena-nav-link, .arena-nav a, .arena-lens [role="tab"], button, .arena-reveal, .arena-score-bar, .arena-disclosure-panel, .arena-disclosure-chevron, dialog, .arena-lens-thumb, .arena-example) {
   animation-duration: 0s !important;
   transition-duration: 0s !important;
 }
