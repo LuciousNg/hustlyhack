@@ -1,4 +1,4 @@
-# <img src="src/app/icon.svg" width="36" height="36" alt=""> HUSTLY SHADOW-ARENA
+# <img src="docs/assets/shadow-arena-mark.svg" width="36" height="36" alt=""> HUSTLY SHADOW-ARENA
 
 Tự đọc lại bài khó thấy những lỗ hổng mà giám khảo sẽ hỏi tới. Shadow-Arena giúp sinh viên tập bảo vệ bài làm trước hội đồng AI và biết cần sửa gì trước ngày thi.
 
