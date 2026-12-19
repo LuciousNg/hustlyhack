@@ -1,68 +1,90 @@
-# Arena API security and reliability
+# Bảo mật và độ tin cậy của Shadow-Arena
 
-## Audit findings and protections
+Tài liệu này mô tả cách ứng dụng xử lý dữ liệu và giới hạn tài nguyên. Để báo cáo lỗ hổng, xem [chính sách báo cáo bảo mật](../SECURITY.md).
 
-Before BE-07, repeat or parallel POSTs could start independent provider calls against a single session snapshot. The two Arena POST routes now share a process-local request window, hourly AI generation allowance and concurrency cap. Admission runs before body parsing. A generation reservation is acquired only after media type, size, JSON, catalog ID, transcript, evidence and completion checks pass. Challenge GETs use the validated local catalog and carry no AI cost.
+## Cơ chế đã triển khai
 
-The parser checks a declared `Content-Length` and counts the raw UTF-8 bytes it actually reads. It rejects bodies above 128 KiB and cancels an unfinished body after 10 seconds. An unfinished body uses the existing `400 INVALID_JSON` envelope. The app relies on the hosting ingress to enforce connection and body limits before a request reaches Next.js.
+```mermaid
+flowchart TD
+  Host["Hustlyspace"] -. "Deep link đề xuất" .-> UI["Trình duyệt · Arena"]
+  UI -->|"POST cùng origin"| Gate["Node.js · giới hạn request theo tiến trình"]
+  Gate -->|"Live với bảo vệ chia sẻ"| Admission["Upstash Redis · bộ đếm request"]
+  Admission -->|"Cho phép"| Input["Đọc body có giới hạn và xác thực đầu vào"]
+  Gate -->|"Mock hoặc live local không dùng Redis"| Input
+  Input --> Reserve["Giữ slot, ngân sách và chống trùng theo tiến trình"]
+  Reserve --> Adapter["AI Provider Adapter"]
+  Adapter -->|"Mock"| Output["Xác thực JSON và nghiệp vụ · giải quyết dẫn chứng"]
+  Adapter -->|"Ghi nhận mỗi lần gửi nếu dùng bảo vệ chia sẻ"| Budget["Upstash Redis · ngân sách lượt gọi"]
+  Budget -->|"Cho phép"| Provider["AI provider qua HTTPS"]
+  Adapter -->|"Live local không dùng Redis"| Provider
+  Provider -->|"Phản hồi có giới hạn"| Output
+  Output --> Result["API v1 · kết quả hoặc lỗi đã lọc"]
+  Result --> UI
+```
 
-The server controls the rubric, persona policy, model, provider endpoint and system message. Submission and transcript strings go inside JSON in the user message. The system message instructs the model to ignore embedded directives. Schema and context checks enforce evidence offsets, known criteria, valid scores and the expected output fields. The evaluation engine computes the total from the canonical rubric. A valid output can still contain poor reasoning or be influenced by embedded text, so these checks reduce risk while model behavior remains a live evaluation concern.
+### Khóa API và dữ liệu
 
-The bounded provider deadline covers headers and response streaming. Network failures, auth failures, upstream quota, timeouts, malformed or truncated responses and invalid structured output use sanitized errors. Each admitted generation uses one local allowance unit, and an optional direct Google Gemini Native retry consumes another unit before dispatch. The generation slot and duplicate reservation remain active through retry backoff and are released on failure. A failed attempt still consumes its allowance. [AI retry policy](./ai-provider.md#retry-policy)
+- Hai Arena POST gọi AI từ Node.js qua adapter phía server. Server đọc `AI_API_KEY` và các biến cấu hình provider. Giữ khóa cùng `UPSTASH_REDIS_REST_TOKEN` trong môi trường server, ngoài các biến `NEXT_PUBLIC_*`. `.env.example` để trống thông tin xác thực và `.env.local` được Git ignore.
+- Adapter yêu cầu endpoint HTTPS do server cấu hình, từ chối URL có thông tin đăng nhập, query hoặc fragment, và chặn redirect. Chế độ mock không cần khóa hoặc Redis. Trong live, dữ liệu luyện tập cần cho câu hỏi và đánh giá được gửi đến provider đã cấu hình. Chỉ nhập dữ liệu công khai hoặc mô phỏng. Bản nháp lưu trong trình duyệt có thể được đọc trên cùng thiết bị hoặc origin. [Cấu hình provider](ai-provider.md)
+- Các GET catalog lấy dữ liệu đã xác thực từ kho challenge của ứng dụng. `GET /api/health` chỉ trả trạng thái liveness của ứng dụng. Các GET này không dùng ngân sách AI.
 
-## Shared protection for hosted live
+### Xác thực request và response
 
-On Vercel Preview and Production, live Arena POSTs require shared protection. On other hosts, set `AI_RESOURCE_PROTECTION=shared` for the public live profile. The Vercel check uses exposed system environment variables. A setting of `local` cannot disable it on detected hosted Vercel invocations. Local live can keep process-local limits. Mock skips the shared store, including in Preview.
+- Hai POST dùng `application/json` và giới hạn body ở **128 KiB** tính theo byte UTF-8. Bộ đọc kiểm tra cả `Content-Length` đã khai báo và số byte thực nhận. Hạn đọc là **10 giây**. Body đọc dang dở khi hết hạn trả `400 INVALID_JSON`.
+- Validator kiểm tra dạng dữ liệu, giới hạn, ID, thử thách, số lượt đã trả lời, thứ tự persona và dẫn chứng. Server chọn rubric, persona, system prompt, model và endpoint. Bài nộp và transcript được đóng gói dưới dạng dữ liệu JSON trong user message. Chỉ dẫn trong bài nộp vẫn có thể ảnh hưởng đến model.
+- Gemini Native yêu cầu JSON có cấu trúc theo schema draft. Các adapter khác yêu cầu JSON qua prompt. Backend giới hạn kích thước phản hồi provider ở **256 KiB**, kiểm tra envelope của transport, parse JSON và xác thực nghiệp vụ. Phản hồi bị chặn, bị cắt hoặc sai schema bị từ chối. [Contract API v1](api-contract.md) · [Chi tiết xác thực provider](ai-provider.md#validation-and-failure-handling)
+- AI trả về nguồn và đoạn trích, kèm số lượt nếu nguồn là câu trả lời. Backend tìm đúng một lần xuất hiện nguyên văn trong nguồn đã chỉ định, phân biệt hoa thường và giữ nguyên Unicode, khoảng trắng, dấu câu. Backend tự tính UTF-16 offsets từ 0, với điểm cuối loại trừ, rồi đối chiếu đoạn cắt. Đoạn không tồn tại hoặc khớp nhiều vị trí bị từ chối. Với Verdict, backend kiểm tra tiêu chí và thang điểm, rồi tính điểm tổng theo trọng số từ rubric chuẩn. Đoạn trích đúng vị trí vẫn có thể thiếu ngữ cảnh hoặc chưa bao quát các dẫn chứng khác. [Evaluation](evaluation.md)
 
-After process-local rate admission and before reading the body, each live Arena POST reserves one shared admission. After request validation and local reservation, the provider adapter reserves one shared attempt immediately before **each** upstream dispatch, including a retry. Both routes and all instances with the same store and namespace use the same two counters. A single Redis `EVAL` checks the limit, increments on admission and attaches expiry to a new counter. The admission window is 60 seconds and the provider window is 3,600 seconds, each starting with its first debit. Node restarts have no effect on these windows. The store receives commands, limit values and counter keys without session identifiers or practice data. [Upstash REST](https://upstash.com/docs/redis/features/restapi) · [Redis atomic scripts](https://redis.io/docs/latest/interact/programmability/eval-intro/)
+<a name="server-settings"></a>
 
-| Server variable | Hosted live value |
-| --- | --- |
-| `AI_RESOURCE_PROTECTION` | Set to `shared` explicitly for deployed live profiles. Vercel-hosted live also requires shared protection by detection. |
-| `UPSTASH_REDIS_REST_URL` | Write-capable Upstash regional database REST origin over HTTPS. |
-| `UPSTASH_REDIS_REST_TOKEN` | Server-side write credential for that database. |
-| `AI_SHARED_BUDGET_NAMESPACE` | Stable shared name, 1–64 lowercase letters, digits or hyphens, starting with a letter or digit. |
-| `AI_SHARED_REQUESTS_PER_MINUTE` | Required whole number from 1 to 10,000. Counts both Arena POSTs across instances. |
-| `AI_SHARED_PROVIDER_CALLS_PER_HOUR` | Required whole number from 1 to 10,000. Counts first attempts and retries across both routes and instances. |
+### Giới hạn theo tiến trình
 
-Set both limits deliberately and use the same values, namespace and database across deployments that share a credential and budget. Keep keys through redeploys and rollbacks. Provision a durable regional store with eviction disabled for these counters. Deleting keys, switching namespaces or losing store state invalidates the budget. Fixed windows can allow adjacent bursts across a boundary. Provider-side quotas remain necessary.
+Cả hai Arena POST dùng chung trạng thái trong cùng ngữ cảnh Node.js. Request bị tính vào hạn mức trước khi đọc body. Slot và ngân sách generation chỉ được giữ sau khi dữ liệu hợp lệ.
 
-Exhaustion returns `429 RATE_LIMITED`. Shared admission supplies `Retry-After` from the counter TTL. Missing or invalid configuration, store failure or an invalid reply fails with a sanitized `503 AI_UNAVAILABLE`; an elapsed provider deadline still applies. Each Redis operation is bounded to 1.5 seconds. Dispatch requires an acknowledged debit. A lost Redis reply or a failed provider attempt never triggers a refund. A rejected retry cannot dispatch, and live cannot fall back to mock or process-only protection.
-
-Concurrency and duplicate reservations remain process-local. Changing a session ID can change its duplicate fingerprint, and a separate instance can have a separate local reservation. Both still use the same shared counters. WAF is still required for caller traffic and early admission protection. Add shared in-flight leases if the deployment needs a hard cross-instance concurrency ceiling. BE-09F verified real Redis with two local Node.js processes, a private test namespace and a provider stub. Concurrent admission, budget exhaustion, restart persistence, TTL and retry accounting passed. Hosted Redis configuration, eviction and failover still need verification. [Verification evidence](product-strengths.md) · [Public deployment gate](vercel-deployment.md#public-live-release-gate)
-
-## Server settings
-
-Set the following in the server environment or use the defaults in `.env.example`. Changes take effect when the Node.js process restarts. Values must be integers within the listed ranges. Invalid settings fail closed on the two POST routes with a generic `500`.
-
-| Setting | Default | Allowed | Scope |
+| Biến server | Mặc định | Khoảng hợp lệ | Phạm vi |
 | --- | ---: | ---: | --- |
-| `AI_RATE_MAX_REQUESTS` | 60 | 1–10,000 | POST attempts from all callers per request window, including failed validation and duplicates |
-| `AI_RATE_WINDOW_SECONDS` | 60 | 1–3,600 | Length of the fixed request window |
-| `AI_MAX_CONCURRENT_REQUESTS` | 2 | 1–32 | Active generation operations across both routes |
-| `AI_MAX_GENERATIONS_PER_HOUR` | 120 | 1–10,000 | Generation attempts across both routes per fixed hour, including failures |
-| `AI_DUPLICATE_TTL_SECONDS` | 30 | 1–300 | Duplicate cooldown starting at successful completion |
+| `AI_RATE_MAX_REQUESTS` | 60 | 1–10.000 | POST trên mỗi cửa sổ, gồm request sai và trùng |
+| `AI_RATE_WINDOW_SECONDS` | 60 | 1–3.600 | Độ dài cửa sổ request, tính bằng giây |
+| `AI_MAX_CONCURRENT_REQUESTS` | 2 | 1–32 | Generation đồng thời, kể cả thời gian chờ retry |
+| `AI_MAX_GENERATIONS_PER_HOUR` | 120 | 1–10.000 | Ngân sách admission và retry trong một giờ |
+| `AI_DUPLICATE_TTL_SECONDS` | 30 | 1–300 | Thời gian chặn request trùng sau thành công, tính bằng giây |
 
-The request and hourly counters each start their first window at the first relevant event. Bursts can straddle a window boundary. The limits apply in both AI modes. All callers share the same counters, so untrusted identity and forwarding headers have no effect. The defaults allow a full practice flow of four questions and one verdict while leaving room for a small demo. The hourly allowance counts attempts and is independent of billed tokens and provider spend.
+Biến giới hạn local sai làm hai POST trả `500 INTERNAL_ERROR` đã lọc. Các cửa sổ cố định bắt đầu tại lần tính đầu tiên. Mọi caller dùng chung bộ đếm của tiến trình. Ứng dụng không phân nhóm theo IP do client khai báo.
 
-Local rejections use `429 RATE_LIMITED`, `retryAfterSeconds` and a matching `Retry-After` header. In-flight, concurrency and capacity rejections give a short advisory delay. Fixed-window and completed-duplicate rejections report time remaining. Callers can preserve the draft and present the delay. A provider can return a separate `429` using the same error code.
+<a name="duplicate-requests-and-session-integrity"></a>
 
-## Duplicate requests and session integrity
+### Chống trùng và tính toàn vẹn của phiên
 
-The guard computes a keyed SHA-256 fingerprint from the validated snapshot, endpoint and server mode. Object key order and JSON formatting are normalized while exact submission text, transcript content and session ID remain part of the fingerprint. Identical requests are rejected while the first is running and for the configured period after success. Every response is produced for its own admitted request. Failures remove the reservation immediately and remain subject to the shared rate and quota limits.
+Guard dùng HMAC-SHA-256 với khóa ngẫu nhiên theo tiến trình để tạo dấu vân tay từ endpoint, chế độ AI và snapshot đã xác thực. Guard chuẩn hóa thứ tự khóa đối tượng, giữ nguyên nội dung submission và transcript. Request trùng bị chặn khi lần trước còn chạy và trong khoảng cooldown sau thành công. Khi xử lý thất bại, slot và trạng thái giữ chỗ được giải phóng. Guard chỉ lưu tối đa 512 digest và thời hạn, không giữ payload hay tái sử dụng phản hồi.
 
-The process stores at most 512 digests and deadlines, with lazy TTL cleanup on the next generation attempt. Payloads and AI responses are outside this state. Reservations remain active until the bounded provider work completes. Restarts and separate processes have independent state and counters. A changed snapshot or session ID is a new fingerprint, so suppression handles accidental duplicates and relies on quotas and ingress controls for broader abuse.
+`sessionId` dùng để ghép request và response. Snapshot do client gửi và được kiểm tra cấu trúc, bằng chứng và thứ tự lượt. Hệ thống chưa xác minh chủ sở hữu phiên hay nguồn gốc transcript giữa những request. Tiến trình khác, restart hoặc snapshot đã thay đổi có thể tạo dấu vân tay hoặc trạng thái giữ chỗ khác. Concurrency và chống trùng đều theo tiến trình.
 
-The transcript validator checks the ID, canonical challenge and rubric, order, persona, answered-turn count and evidence against the supplied snapshot. `sessionId` correlates a response to a client session. Proof of authorship or ordering across requests would require server-owned session state or signed, expiring turn receipts. Either approach would affect the Frontend session lifecycle and require a coordinated contract change. Distributed replay protection additionally requires shared enforcement across instances.
+<a name="shared-protection-for-hosted-live"></a>
 
-## Secrets and diagnostics
+### Bảo vệ chia sẻ bằng Upstash Redis
 
-The provider key is read on the server from `AI_API_KEY`. `.env.example` carries an empty key and `.env.local` remains Git-ignored. For hosting, set credentials with the platform's server-side secret mechanism. The adapter sends credentials only to the configured HTTPS endpoint and rejects redirects. AI responses use `Cache-Control: no-store`.
+Với bảo vệ chia sẻ, Redis tính một đơn vị admission trước khi đọc body và một đơn vị ngân sách ngay trước **mỗi** lần gửi provider, kể cả retry. Hai endpoint và các instance dùng cùng kho, namespace và giới hạn chia sẻ hai bộ đếm. Redis dùng `EVAL` nguyên tử để kiểm tra hạn mức, tăng bộ đếm và đặt TTL khi tạo key. Cửa sổ admission là **60 giây**, ngân sách provider **3.600 giây**. Redis nhận lệnh, tên key theo namespace và giá trị giới hạn. Bài nộp, transcript và ID phiên không nằm trong lệnh.
 
-Each handled Arena POST has a server-generated `X-Request-ID` shared by route, handler and provider events. The route records endpoint, status, public error code, local limit reason, total processing time and generation time when applicable. Provider events record attempts and retry count. War Room timing also records its provider stage separately. These events omit keys, headers, fingerprints, prompts, submissions, transcripts and raw provider responses.
+Khi hết ngân sách, API trả `429 RATE_LIMITED`. Hạn mức request local và shared admission có thể trả `Retry-After`. Giới hạn ở bước gửi provider có thể trả 429 mà không có thời gian chờ. Thiếu cấu hình, lỗi store hoặc phản hồi không hợp lệ ngăn gửi AI và trả `503 AI_UNAVAILABLE`, trừ khi deadline provider đã hết. Mỗi thao tác Redis có hạn **1.500 ms**. Lượt gửi cần xác nhận đã trừ ngân sách. Không hoàn ngân sách khi mất phản hồi Redis hoặc lượt gọi provider thất bại. Live không tự chuyển sang mock hay bỏ qua Redis khi profile yêu cầu bảo vệ chia sẻ.
 
-## Before public deployment
+### Timeout, retry và log
 
-1. Put the origin behind a trusted ingress with request and body limits, slow-connection deadlines and distributed rate enforcement when running multiple instances. Restrict direct access to the origin. When using client identifiers at ingress, derive them from a trusted proxy boundary and apply limits before traffic reaches the app. A shared process-wide bucket alone allows one caller to use another caller's budget. [Next.js self-hosting guidance](https://nextjs.org/docs/app/guides/self-hosting)
-2. Set provider-side token or request quotas and a hard spend cap where supported. Use alerts and an operational shutoff for any uncapped spend. Use a dedicated demo key and verify quota across all instances, accounting for output and reasoning tokens. [OWASP API4 resource consumption guidance](https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/)
-3. Review production logs and browser assets for secret exposure and validate the selected ingress, model and quota with a controlled synthetic smoke test. BE-07 verification uses simulated AI and stubbed upstream failures. Live behavior, distributed enforcement and deployment settings require separate verification.
+- Timeout provider mặc định **30 giây** cho mỗi mục đích. Profile Gemini Native đã kiểm thử dùng **60 giây FAST** và **90 giây REASONING**. Deadline bao phủ gửi request, nhận headers, đọc body và thời gian chờ retry. `AI_MAX_RETRIES` mặc định `0`. Giá trị `1` cho phép tối đa một retry sau HTTP 503 đủ điều kiện từ Google Gemini Native trực tiếp, khi còn thời gian và ngân sách. Lỗi 429, timeout và đầu ra không hợp lệ không được retry tự động. [Timeout và retry](ai-provider.md#timeout-policy)
+- API trả lỗi v1 đã lọc và gắn `Cache-Control: no-store` cùng `X-Request-ID` do server sinh. Các trường hợp chính gồm `429 RATE_LIMITED`, `502 AI_OUTPUT_INVALID`, `503 AI_UNAVAILABLE` và `504 AI_TIMEOUT`. Phản hồi không chuyển tiếp lỗi thô của provider hoặc token.
+- Log ứng dụng ghi request ID, endpoint, trạng thái, mã lỗi, thời gian và thông tin lần gọi khi có. Log chẩn đoán giới hạn trường và danh mục lỗi được phép, loại trừ khóa, headers xác thực, fingerprint, prompt, bài nộp, transcript và phản hồi thô. Khi cần trợ giúp, chia sẻ request ID thay cho nội dung phiên. [Chẩn đoán đầu ra](ai-provider.md#diagnosing-invalid-ai-output)
+
+## Bằng chứng kiểm thử
+
+- Bộ kiểm thử hiện có dùng mock hoặc stub cho giới hạn và chống trùng, timeout, retry, shared budget, fail-closed, schema, tính chính xác của vị trí UTF-16 và lỗi đã lọc. Test tích hợp Hustlyspace bao phủ metadata thiếu hoặc sai và URL quay lại giới hạn theo origin. [Kiểm thử backend](backend-testing.md) · [Kiểm thử shared budget](../tests/ai-shared-protection.test.tsx)
+- BE-09F kiểm chứng Redis thật qua hai tiến trình Node.js cục bộ cùng namespace thử nghiệm, với provider stub. Đã kiểm tra đồng thời, hết hạn mức, TTL, restart và tính ngân sách retry. [Bằng chứng BE-09F](product-strengths.md)
+- Prototype trên Vercel đã chạy bốn câu hỏi và Verdict ở chế độ live với dữ liệu mô phỏng. Smoke test này chưa xác minh WAF, quota, chịu tải, eviction hay failover trên hosting. [Checklist Vercel](vercel-deployment.md#public-live-release-gate)
+
+## Cấu hình production cần xác minh
+
+- Vercel live ở Preview và Production yêu cầu bảo vệ chia sẻ khi ứng dụng nhận diện biến hệ thống Vercel. Bật các biến nhận diện của Vercel, đặt rõ `AI_RESOURCE_PROTECTION=shared` cho live và giữ Preview ở mock khi phù hợp. Cấu hình `UPSTASH_REDIS_REST_URL` là HTTPS REST origin của Upstash và lưu token ghi ở server. Dùng cùng Redis, namespace ổn định và giới hạn cho các instance cùng dùng một ngân sách. `AI_SHARED_REQUESTS_PER_MINUTE` và `AI_SHARED_PROVIDER_CALLS_PER_HOUR` đều nhận số nguyên từ 1 đến 10.000. Namespace dài 1–64 ký tự thường, số hoặc dấu gạch nối, bắt đầu bằng chữ hoặc số. [Biến môi trường Vercel](vercel-deployment.md#environment-profiles)
+- Hai function Arena dùng Node.js và khai báo `maxDuration=120` giây. Với `VERCEL=1` ngoài Development, kiểm tra cấu hình live từ chối timeout provider trên 90 giây. Xác minh giới hạn thực tế của Functions và gateway. Cửa sổ cố định có thể cho phép burst qua ranh giới, và bộ đếm lượt gọi không đo token hay chi phí.
+- Kiểm chứng giới hạn WAF theo caller, chặn request trước ứng dụng và kiểm soát đường truy cập trực tiếp. Kiểm tra quota, cảnh báo và giới hạn chi tiêu phía provider. Xác minh Redis khi restart, redeploy, mất kết nối và thay đổi namespace. Giới hạn đồng thời toàn hệ thống và chống replay giữa các instance chưa được triển khai. [Điều kiện vận hành](deployment.md) · [Vercel](vercel-deployment.md)
+
+## Tích hợp với Hustlyspace
+
+Trang `/arena` chỉ xử lý metadata điều hướng cho phép, đối chiếu challenge với catalog và dựng link quay lại từ origin cố định `https://www.hustlyspace.com` cùng short code hợp lệ. URL quay lại tùy ý từ client không được dùng. Metadata không hợp lệ đưa người dùng về catalog. Metadata điều hướng không được đưa vào bài nộp gửi AI. Ứng dụng không lấy token đăng nhập, hồ sơ hay kết quả cuộc thi từ Hustlyspace. Điểm đặt link trên website chủ vẫn là đề xuất. Cần xác minh chính sách origin, proxy, framing, thời hạn request và quyền sử dụng dữ liệu trước khi triển khai dạng nhúng hoặc tích hợp native. [Hợp đồng tích hợp](hustlyspace-integration.md)

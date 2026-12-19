@@ -4,6 +4,8 @@
 
 **[Trải nghiệm Prototype](https://hustlyhack.vercel.app/)**
 
+[![Giấy phép MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 ## Tổng quan
 
 Shadow-Arena là đề xuất **ENHANCE** cho HACK@HUSTLY 2026. Sinh viên chọn một đề mô phỏng, tự làm bài, bảo vệ phương án trước hội đồng AI và nhận phản hồi theo rubric để luyện tập trước cuộc thi thật.
@@ -170,7 +172,15 @@ npm run start
 | [Bàn giao Backend cho Frontend](docs/backend-handoff.md) | Tích hợp trọn luồng, lỗi, phiên và checklist |
 | [Kiến trúc hệ thống](docs/system-architecture.md) | Ranh giới module và luồng xử lý |
 | [AI Provider](docs/ai-provider.md) · [Evaluation](docs/evaluation.md) | Cấu hình provider và đánh giá theo rubric |
-| [Bảo mật](docs/security.md) · [Triển khai](docs/deployment.md) · [Vercel](docs/vercel-deployment.md) | Bảo vệ tài nguyên và điều kiện mở truy cập |
+| [Triển khai](docs/deployment.md) · [Vercel](docs/vercel-deployment.md) | Điều kiện mở truy cập và vận hành |
 | [Tích hợp Hustlyspace](docs/hustlyspace-integration.md) | Deep link và điều hướng quay lại |
 | [Điểm mạnh sản phẩm](docs/product-strengths.md) | Đối chiếu tiêu chí HACK@HUSTLY |
 | [Yêu cầu môi trường](docs/requirements.md) | Phiên bản, cấu hình và cách chạy |
+
+## Bảo mật
+
+Dùng kênh báo cáo riêng tư theo [chính sách bảo mật](SECURITY.md). Xem [cơ chế bảo mật và giới hạn vận hành](docs/security.md) để biết chi tiết.
+
+## Giấy phép
+
+Mã nguồn do dự án sở hữu được cấp phép theo [MIT](LICENSE) (SPDX: `MIT`). Thương hiệu, hình ảnh, tài liệu cuộc thi, đề bài, rubric và tài nguyên bên thứ ba có thể có điều khoản riêng. Kiểm tra nguồn và quyền sử dụng của từng tài nguyên trước khi tái sử dụng.
